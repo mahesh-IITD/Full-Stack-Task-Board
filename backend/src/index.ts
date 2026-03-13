@@ -3,7 +3,8 @@
 import express, {Express, Request, Response} from "express"
 import { config } from "dotenv"
 import cors from "cors"
-import { connectDB } from "./utils/db";
+import bookRouter from "./routes/bookRoute";
+import routes from "./routes"
 
 //2. initalize express
 const app:Express = express()
@@ -13,13 +14,15 @@ config()
 //3. define a port
 const port = process.env.PORT || 8080
 
-//DB Connection
-connectDB()
+
 
 //middleware
 app.use(cors({
     origin: process.env.HOST_URL || "*"
 }))
+
+//app.use ("/api", bookRouter)
+app.use ("/api", routes)
 
 //basic endpoint
 //Get,post,put,delete,patch

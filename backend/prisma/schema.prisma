@@ -1,0 +1,110 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Status {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  COMPLETE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  projects    Project[]
+  assignedTasks Task[]  @relation("AssignedTasks")
+  reportedTasks Task[]  @relation("ReportedTasks")
+  comments    Comment[]
+  notifications Notification[]
+}
+
+
+model Project {
+  id        Int      @id @default(autoincrement())
+  name     String
+  description   String?
+  ownerId  Int
+  owner    User     @relation(fields: [ownerId], references: [id])
+  createdAt DateTime @default(now())
+  boards    Board[]
+}
+
+model Board {
+  id        Int      @id @default(autoincrement())
+  name     String
+  projectId  Int
+  project   Project     @relation(fields: [projectId], references: [id])
+  createdAt DateTime @default(now())
+  tasks   Task[]
+}
+
+model Task {
+  id        Int      @id @default(autoincrement()) 
+  title     String
+  description   String?
+  status Status @default(TODO)
+  priority Priority @default(MEDIUM)
+  boardId   Int
+  board   Board   @relation(fields: [boardId], references: [id])
+  assigneeId  Int?
+  assignee  User?  @relation("AssignedTasks", fields: [assigneeId], references: [id])
+  reporterId  Int
+  reporter  User  @relation("ReportedTasks", fields: [reporterId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  resolvedAt DateTime?
+  doneAt DateTime?
+  comments Comment[]
+  history TaskHistory[]
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  comment     String
+  taskId  Int
+  task   Task     @relation(fields: [taskId], references: [id])
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  message     String
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model TaskHistory {
+  id        Int      @id @default(autoincrement())
+  action    String
+  oldAction String?
+  newAction String?
+  taskId  Int
+  task    Task     @relation(fields: [taskId], references: [id])
+  createdAt DateTime @default(now())
+}
