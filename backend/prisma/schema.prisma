@@ -78,7 +78,6 @@ model Task {
   resolvedAt DateTime?
   doneAt DateTime?
   comments Comment[]
-  history TaskHistory[]
 }
 
 model Comment {
