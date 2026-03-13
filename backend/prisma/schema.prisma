@@ -18,7 +18,7 @@ enum Status {
   TODO
   IN_PROGRESS
   REVIEW
-  COMPLETE
+  DONE
 }
 
 enum Priority {
