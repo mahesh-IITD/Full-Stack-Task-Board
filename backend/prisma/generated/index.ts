@@ -3,7 +3,7 @@ import {prisma} from "../lib/prisma";
 async function main(){
     const user = await prisma.user.create({
         data: {
-            name:"Ajay",
+            username:"Ajay",
             email:"ajay@prisma.io",
             password:"password123",
         }

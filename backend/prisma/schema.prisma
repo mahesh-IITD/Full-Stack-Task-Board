@@ -28,9 +28,21 @@ enum Priority {
   URGENT
 }
 
+enum TaskType {
+  STORY
+  TASK
+  BUG
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
 model User {
   id        Int      @id @default(autoincrement())
-  name      String
+  username      String
   email     String   @unique
   password  String
   createdAt DateTime @default(now())
@@ -50,6 +62,17 @@ model Project {
   owner    User     @relation(fields: [ownerId], references: [id])
   createdAt DateTime @default(now())
   boards    Board[]
+  members   ProjectMember[]
+}
+
+model ProjectMember {
+  id  Int   @id @default(autoincrement())
+  userId    Int
+  projectId Int
+  role      Role
+  user    User  @relation(fields: [userId], references: [id])
+  project   Project @relation(fields: [projectId], references: [id])
+
 }
 
 model Board {
@@ -65,14 +88,19 @@ model Task {
   id        Int      @id @default(autoincrement()) 
   title     String
   description   String?
+  type TaskType
   status Status @default(TODO)
   priority Priority @default(MEDIUM)
+  dueDate   DateTime?
   boardId   Int
   board   Board   @relation(fields: [boardId], references: [id])
   assigneeId  Int?
   assignee  User?  @relation("AssignedTasks", fields: [assigneeId], references: [id])
   reporterId  Int
   reporter  User  @relation("ReportedTasks", fields: [reporterId], references: [id])
+  parentId Int?
+  parent Task? @relation("TaskHierarchy", fields: [parentId], references: [id])
+  children Task[] @relation("TaskHierarchy")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   resolvedAt DateTime?

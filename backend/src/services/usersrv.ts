@@ -1,13 +1,16 @@
 import {db} from '../utils/db.server';
 
-export const getUserByUsername = async (username:string) => {
+export const getAllUsers = async () => {
+  return db.user.findMany();
+};
+
+export const getUserByEmail = async (email:string) => {
     return db.user.findUnique({
         where: {
-            username: username,
+            email: email,
         },
         select: {
             id: true,
-            fullName: true,
             username: true,
             email: true,
             password: true,
@@ -15,35 +18,63 @@ export const getUserByUsername = async (username:string) => {
     });
 };
 
-export const getUserByID = async (id: string) => {
+export const getUserByUsername = async (username: string) => {
     return db.user.findUnique({
         where: {
-            id: id,
+            username: username,
         },
         select: {
             id: true,
-            fullName: true,
+            username: true,
+            email: true,
+            password: true,
+        },
+    });
+};
+
+export const getUserByID = async (id: number) => {
+    return db.user.findUnique({
+        where: { id },
+        select: {
+            id: true,
             username: true,
             email: true,
         },
     });
 };
 
-export const updateUserByID = async (id:string, 
+export const createUser = async (data: {
+    username: string,
+    email: string,
+    password: string,
+}) => {
+    return db.user.create({
+        data,
+        select: {
+            id: true,
+            username: true,
+            email: true,
+        },
+    });
+};
+
+export const updateUserByID = async (id:number, 
     data: {
-        fullName?:string,
         username?:string,
         email?:string,
 }) => {
     return db.user.update({
-        where:{
-            id:id,
-        },
-        data:data,
+        where: {id},
+        data,
         select: {
-            fullName:true,
             username:true,
             email:true,
         },
+    });
+};
+
+export const deleteUserByID = async (id: number) => {
+    return db.user.delete({
+        where: { id },
     });
 };

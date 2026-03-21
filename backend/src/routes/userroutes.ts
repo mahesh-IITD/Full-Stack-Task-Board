@@ -1,9 +1,29 @@
-import {Router} from 'express';
+import express from 'express';
+import * as UserController from '../controllers/userController';
+import { protectUser } from '../middlewares/user-mware';
 
-import{getAllUser} from "../controllers/userController";
+const router = express.Router();
 
-const userRouter = Router()
+// Acess : Public
+// GET : Get List of all users
+router.get('/', UserController.listUsers);
 
-userRouter.get('/', getAllUser);
+// Acess : Public
+// GET : Get just one user by ID
+router.get('/:id', UserController.getUser);
 
-export default userRouter;
+
+// Acess : Private
+// POST : Create a new user(Signup)
+router.post('/', UserController.validateUserData, UserController.createUser);
+
+// Acess : Private
+// PUT : update an user
+router.put( '/:id', protectUser, UserController.updateUser );
+
+// Acess : Private
+// DELETE : delete an user
+// Params query : id
+router.delete('/:id', protectUser, UserController.deleteUser);
+
+export default router;
