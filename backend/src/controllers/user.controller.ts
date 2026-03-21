@@ -1,76 +1,76 @@
+import { Request, Response, NextFunction } from 'express';
 import * as UserService from '../services/usersrv';
-import {Request,Response,NextFunction} from 'express';
-import { sendSuccessNoDataResponse,sendSuccessResponse,sendUnauthorizedResponse } from '../utils/responseHandler';
-import { comparePasswords, hashPassword} from '../utils/bcryptHandler';
-import { generateToken } from '../utils/jwtHandler';
+import { sendBadRequestResponse, sendNotFoundResponse, sendSuccessNoDataResponse, sendSuccessResponse } from '../utils/responseHandler';
 
-export const signup = async (request:Request, response:Response, next:NextFunction) => {
-
+export const createUser = async (req:Request, res:Response, next:NextFunction) => {
     try {
-        const { username,password, email} = request.body;
-
-        if(!username || !email || !password) { return sendUnauthorizedResponse(response, 'Please Fill All Data');}
-
-        const existingUser = await UserService.getUserByEmail(email);
-        if(existingUser) {
-            return sendUnauthorizedResponse(response, "Email Exists");
-        }
-
-        const hashedPassword = await hashPassword(password);
+        const {username, email, password} = req.body;
 
         const user = await UserService.createUser({
-            username, email, password: hashedPassword,
-        });
-
-        return sendSuccessResponse(response, user);
-     } catch (error){
+            username,
+            email,
+            password,
+    });
+        return sendSuccessResponse(res, user, 201);
+    } catch (error) {
         next(error);
-     }
+    }
 };
 
+export const validateUserData = (req: Request, res: Response, next: NextFunction) => {
+  const {username, email, password} = req.body;
 
-export const login = async (request:Request, response:Response, next: NextFunction) => {
+  if (!username || !email || !password){
+    return sendBadRequestResponse(res, "Username, Email and Password are required 😀 ");
+  }
+  next();
+};
+
+export const listUsers = async (req:Request, res:Response, next:NextFunction) => {
     try {
-        const {email, password} = request.body;
-        const user = await UserService.getUserByEmail(email);
+        const users = await UserService.getAllUsers();
+        return sendSuccessResponse(res, users);
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getUser = async (req:Request, res:Response, next:NextFunction) => {
+    try {
+        const id = parseInt(req.params.id as string, 10);
+
+        const user = await UserService.getUserByID(id);
 
         if(!user) {
-            return sendUnauthorizedResponse(response, 'Credential Error');
+            return sendNotFoundResponse(res, "User Not FOUND 🙂");
         }
-
-        const passwordCompare = await comparePasswords(password, user.password);
-
-        if (passwordCompare){
-            const token = generateToken({ id: user.id}, '30d');
-
-            response.cookie('jwt', token, {
-                httpOnly: true,
-                secure: process.env.APP_ENV !== 'development',
-                sameSite: 'strict',
-                maxAge: 30*24*60*60*1000,
-            });
-
-            const responseData = {
-                username: user.username,
-                email: user.email,
-            };
-            return sendSuccessResponse(response, responseData);
-        } else { return sendUnauthorizedResponse(response, 'Credential Error');}
-    } catch (error:any) {
+        return sendSuccessResponse(res, user);
+    } catch (error) {
         next(error);
     }
 };
 
-export const logout = async (request:Request, response:Response, next:NextFunction) => {
-    try{
-        response.cookie("jwt", "", {
-            httpOnly: true,
-            expires: new Date(0),
-        });
-        return sendSuccessNoDataResponse(response, "Logout successful");
-    }catch (error) {
+export const updateUser = async (req:Request, res:Response, next:NextFunction) => {
+    try {
+        const id = parseInt(req.params.id as string, 10);
+        const data = req.body;
+
+        const updatedUser = await UserService.updateUserByID(id, data);
+
+        return sendSuccessResponse(res, updatedUser);
+    } catch (error) {
         next(error);
     }
 };
 
+export const deleteUser = async (req:Request, res:Response, next:NextFunction) => {
+    try {
+        const id = parseInt(req.params.id as string, 10);
+ 
+        await UserService.deleteUserByID(id);
 
+        return sendSuccessNoDataResponse(res, "User Deleted 😭");
+    } catch (error) {
+        next(error);
+    }
+};

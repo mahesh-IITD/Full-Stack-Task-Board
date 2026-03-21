@@ -25,6 +25,7 @@ export const getTasksByID = async (id: number) => {
     });
 };
 
+
 export const createTask = async (data: {
   title: string;
   description?: string;
@@ -37,6 +38,15 @@ export const createTask = async (data: {
   parentId?: number;
   dueDate?: Date;
 }) => {
+  if (data.parentId) {
+    const parent = await db.task.findUnique({
+      where: { id: data.parentId },
+    });
+
+  if (!parent || parent.type !== "STORY") {
+      throw new Error("Parent must be a STORY");
+    }
+  }
   return db.task.create({
     data,
   });

@@ -9,7 +9,11 @@ const protectUser = async (request:Request, response:Response,next:NextFunction)
     if(token) {
         try{
             const decoded= verifyToken(token);
-            const adminUser = await UserService.getUserByID(decoded.id);
+            const userId = Number(decoded.id);
+            if (Number.isNaN(userId)) {
+                return sendBadRequestResponse(response, 'Unauthorized - invalid token payload');
+            }
+            const adminUser = await UserService.getUserByID(userId);
             if (adminUser?.username){
                 request.user = adminUser;
             }
