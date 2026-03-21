@@ -1,29 +1,37 @@
 import express from 'express';
 import * as BoardController from '../controllers/board.controller';
 import { protectUser } from '../middlewares/user-mware';
+import { requireGlobalAdmin, requireProjectRole } from '../middlewares/rbac';
 
 const router = express.Router();
 
-// // Acess : Public
-// // GET : Get List of all tasks on board
-// router.get('/board/:boardId', protectUser, TaskController.listTasks);
-
-
 // Acess : Private
 // POST : Create a new board
-router.post('/', protectUser, BoardController.createBoard);
+router.post('/', protectUser, requireProjectRole('ADMIN'), BoardController.createBoard);
 
 // Acess : Private
-// GET : Get just one user by ID
-router.get('/project/:projectId', protectUser, BoardController.getBoards);
+// GET : get board
+router.get( '/project/:projectId', protectUser, requireProjectRole('VIEWER'), BoardController.getBoards);
 
 // Acess : Private
-// PUT : update task
-//router.put( '/:id', protectUser, TaskController.updateTask );
+// POST :add column
+router.post( '/:boardId/columns', protectUser, requireProjectRole('ADMIN'), BoardController.addColumn);
 
 // Acess : Private
-// DELETE : delete an user
-// Params query : id
-//router.delete('/:id', protectUser, TaskController.deleteTask);
+// PATCH : rename column
+router.patch( '/columns/:columnId', protectUser, requireProjectRole('ADMIN'), BoardController.renameColumn);
+
+// Acess : Private
+// PATCH : update Column Wip
+router.patch( '/columns/:columnId/wip-limit', protectUser, requireProjectRole('ADMIN'), BoardController.updateColumnWip);
+
+// Acess : Private
+// PATCH : reorder boards column
+router.patch( '/boardId/columns/reorder', protectUser, requireProjectRole('ADMIN'), BoardController.reorderBoardColumns);
+
+// Acess : Private
+// DELETE : delete column
+router.delete( '/columns/:columnId', protectUser, requireProjectRole('ADMIN'), BoardController.deleteColumn);
+
 
 export default router;

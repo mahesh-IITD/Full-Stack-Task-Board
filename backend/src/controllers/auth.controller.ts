@@ -2,7 +2,73 @@ import * as UserService from '../services/usersrv';
 import {Request,Response,NextFunction} from 'express';
 import { sendBadRequestResponse, sendSuccessNoDataResponse,sendSuccessResponse,sendUnauthorizedResponse } from '../utils/responseHandler';
 import { comparePasswords, hashPassword} from '../utils/bcryptHandler';
-import { generateToken } from '../utils/jwtHandler';
+import { generateAccessToken, generateRefreshToken, verifyRefreshToken} from '../utils/jwtHandler';
+
+const setAuthCookies = (res:Response, accessToken: string, refreshToken: string) => {
+  const cookieConfig = {
+    httpOnly: true,
+    secure: process.env.APP_ENV !== 'development',
+    sameSite: 'strict' as const,
+  };
+
+  res.cookie('accessToken', accessToken, {
+    ...cookieConfig,
+    maxAge: 15 * 60 * 1000,
+  });
+
+  res.cookie('refreshToken', refreshToken, {
+    ...cookieConfig,
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+  });
+}
+
+const clearAuthCookies = (res:Response) => {
+    res.cookie('accessToken', '', {httpOnly: true, expires: new Date(0)});
+    res.cookie('refreshToken', '', {httpOnly: true, expires: new Date(0)});
+    res.cookie('jwt', '', {httpOnly: true, expires: new Date(0)});
+}
+
+export const refreshSession = async ( req: Request, res: Response,next: NextFunction) => {
+  try {
+    const refreshToken = req.cookies?.refreshToken;
+
+    if (!refreshToken) {
+      return sendUnauthorizedResponse(res, 'Refresh token missing');
+    }
+
+    const decoded: any = verifyRefreshToken(refreshToken);
+
+    const user = await UserService.getUserByID(decoded.id);
+
+    if (!user) {
+      return sendUnauthorizedResponse(res, 'Invalid session');
+    }
+
+    const newAccessToken = generateAccessToken({ id: user.id });
+    const newRefreshToken = generateRefreshToken({ id: user.id });
+
+    setAuthCookies(res, newAccessToken, newRefreshToken);
+
+    return sendSuccessNoDataResponse(res, 'Session refreshed');
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getProfile = async ( req: Request, res: Response,next: NextFunction) => {
+  try {
+    if (!req.user?.id) {
+      return sendUnauthorizedResponse(res, 'Unauthorized');
+    }
+
+    const profile = await UserService.getUserByID(req.user.id);
+
+    return sendSuccessResponse(res, profile);
+  } catch (error) {
+    next(error);
+  }
+};
+
 
 export const validateSignupData = (request: Request, response: Response, next: NextFunction) => {
     const { username, email, password } = request.body;
@@ -32,10 +98,13 @@ export const signup = async (request:Request, response:Response, next:NextFuncti
             return sendUnauthorizedResponse(response, "Email Exists");
         }
 
+        const allUsers = await UserService.getAllUsers();
+        const defaultRole = allUsers.length === 0 ? 'GLOBAL_ADMIN' : 'USER';
+
         const hashedPassword = await hashPassword(password);
 
         const user = await UserService.createUser({
-            username, email, password: hashedPassword,
+            username, email, password: hashedPassword, globalRole: defaultRole,
         });
 
         return sendSuccessResponse(response, user);
@@ -57,18 +126,19 @@ export const login = async (request:Request, response:Response, next: NextFuncti
         const passwordCompare = await comparePasswords(password, user.password);
 
         if (passwordCompare){
-            const token = generateToken({ id: user.id}, '30d');
+            const accessToken = generateAccessToken({ id: user.id });
+            const refreshToken = generateRefreshToken({ id: user.id });
+            const refreshTokenHash = await hashPassword(refreshToken);
 
-            response.cookie('jwt', token, {
-                httpOnly: true,
-                secure: process.env.APP_ENV !== 'development',
-                sameSite: 'strict',
-                maxAge: 30*24*60*60*1000,
-            });
+            await UserService.updateRefreshTokenHash(user.id, refreshTokenHash);
+
+            setAuthCookies(response, accessToken, refreshToken);
 
             const responseData = {
+                id: user.id,
                 username: user.username,
                 email: user.email,
+                globalRole: user.globalRole,
             };
             return sendSuccessResponse(response, responseData);
         } else { return sendUnauthorizedResponse(response, 'Credential Error');}
@@ -79,10 +149,11 @@ export const login = async (request:Request, response:Response, next: NextFuncti
 
 export const logout = async (request:Request, response:Response, next:NextFunction) => {
     try{
-        response.cookie("jwt", "", {
-            httpOnly: true,
-            expires: new Date(0),
-        });
+                const userId = request.user?.id;
+                if (userId) {
+                        await UserService.updateRefreshTokenHash(userId, null);
+                }
+                clearAuthCookies(response);
         return sendSuccessNoDataResponse(response, "Logout successful");
     }catch (error) {
         next(error);

@@ -1,29 +1,37 @@
 import express from 'express';
 import * as ProjectController from '../controllers/project.controller';
 import { protectUser } from '../middlewares/user-mware';
+import { requireGlobalAdmin, requireProjectRole } from '../middlewares/rbac';
 
 const router = express.Router();
 
-// // Acess : Public
-// // GET : Get List of all tasks on board
-// router.get('/board/:boardId', protectUser, TaskController.listTasks);
+// // Acess : Private
+// // GET : Get List of projects
+router.get('/', protectUser, ProjectController.listProjects);
 
-
-// Acess : Public
-// POST : Create a new board
-router.post('/', ProjectController.createProject);
 
 // Acess : Private
-// GET : Get just one user by ID
-// router.get('/project/:projectId', protectUser, BoardController.getBoards);
+// POST : Create a new project
+router.post('/', protectUser, requireGlobalAdmin, ProjectController.createProject);
 
 // Acess : Private
-// PUT : update task
-//router.put( '/:id', protectUser, TaskController.updateTask );
+// GET : get a project
+router.get( '/:projectId', protectUser, requireProjectRole('VIEWER'), ProjectController.getProject);
 
 // Acess : Private
-// DELETE : delete an user
-// Params query : id
-//router.delete('/:id', protectUser, TaskController.deleteTask);
+// PUT : update project
+router.put( '/:projectId', protectUser, requireProjectRole('ADMIN'), ProjectController.updateProject);
+
+// Acess : Private
+// PATCH : archieve project
+router.patch( '/:projectId/archive', protectUser, requireProjectRole('ADMIN'), ProjectController.archiveProject);
+
+// Acess : Private
+// GET : list project members 
+router.get( '/:projectId/members', protectUser, requireProjectRole('VIEWER'), ProjectController.listMembers);
+
+// Acess : Private
+// PUT : add/update project member
+router.put( '/:projectId/members', protectUser, requireProjectRole('ADMIN'), ProjectController.upsertProjectMember);
 
 export default router;

@@ -40,17 +40,28 @@ enum Role {
   VIEWER
 }
 
+enum GlobalRole {
+  GLOBAL_ADMIN
+  USER
+}
+
 model User {
   id        Int      @id @default(autoincrement())
-  username      String
+  username      String    @unique
   email     String   @unique
   password  String
+  avatarUrl   String?
+  globalRole  GlobalRole  @default(USER)
+  refreshTokenHash  String?
   createdAt DateTime @default(now())
-  projects    Project[]
+  updatedAt DateTime  @updatedAt  
+  ownedProjects    Project[]  @relation("ProjectOwner")
+  memberships   ProjectMember[]
   assignedTasks Task[]  @relation("AssignedTasks")
   reportedTasks Task[]  @relation("ReportedTasks")
   comments    Comment[]
   notifications Notification[]
+  taskHistory   TaskHistory[]
 }
 
 
@@ -59,8 +70,10 @@ model Project {
   name     String
   description   String?
   ownerId  Int
-  owner    User     @relation(fields: [ownerId], references: [id])
+  owner    User     @relation("ProjectOwner", fields: [ownerId], references: [id])
   createdAt DateTime @default(now())
+  updatedAt DateTime
+  archivedAt  DateTime?
   boards    Board[]
   members   ProjectMember[]
 }
@@ -73,6 +86,7 @@ model ProjectMember {
   user    User  @relation(fields: [userId], references: [id])
   project   Project @relation(fields: [projectId], references: [id])
 
+  @@unique([userId, projectId])
 }
 
 model Board {
@@ -81,8 +95,24 @@ model Board {
   projectId  Int
   project   Project     @relation(fields: [projectId], references: [id])
   createdAt DateTime @default(now())
+  updatedAt DateTime  @updatedAt
   tasks   Task[]
+  columns   BoardColumn[]
 }
+
+model BoardColumn {
+  id        Int      @id @default(autoincrement())
+  name     String
+  boardId  Int
+  board   Board     @relation(fields: [boardId], references: [id])
+  position  Int
+  wipLimit  Int?
+  tasks   Task[]
+
+  @@unique([boardId, name])
+  @@unique([boardId, position])
+}
+
 
 model Task {
   id        Int      @id @default(autoincrement()) 
@@ -94,6 +124,9 @@ model Task {
   dueDate   DateTime?
   boardId   Int
   board   Board   @relation(fields: [boardId], references: [id])
+  columnId  Int?
+  column  BoardColumn?  @relation(fields: [columnId], references: [id])
+  position  Int   @default(0)
   assigneeId  Int?
   assignee  User?  @relation("AssignedTasks", fields: [assigneeId], references: [id])
   reporterId  Int
@@ -105,6 +138,7 @@ model Task {
   updatedAt DateTime @updatedAt
   resolvedAt DateTime?
   doneAt DateTime?
+  closedAt  DateTime?
   comments Comment[]
   history TaskHistory[]
 }
@@ -117,6 +151,7 @@ model Comment {
   userId  Int
   user    User     @relation(fields: [userId], references: [id])
   createdAt DateTime @default(now())
+  updatedAt DateTime  @updatedAt
 }
 
 model Notification {
@@ -124,6 +159,8 @@ model Notification {
   message     String
   userId  Int
   user    User     @relation(fields: [userId], references: [id])
+  isRead  Boolean   @default(false)
+  readAt  DateTime?
   createdAt DateTime @default(now())
 }
 
@@ -134,5 +171,7 @@ model TaskHistory {
   newAction String?
   taskId  Int
   task    Task     @relation(fields: [taskId], references: [id])
+  actorId  Int?
+  actor    User?     @relation(fields: [actorId], references: [id])
   createdAt DateTime @default(now())
 }

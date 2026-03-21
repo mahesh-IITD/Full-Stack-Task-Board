@@ -7,6 +7,10 @@ router.post('/signup', UserController.validateSignupData, UserController.signup)
 
 router.post('/login', UserController.validateLoginData, UserController.login);
 
+router.post('/refresh', UserController.refreshSession);
+
 router.post('/logout', protectUser, UserController.logout)
+
+router.get('/profile', protectUser, UserController.getProfile)
 
 export default router;

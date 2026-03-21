@@ -1,7 +1,17 @@
 import {db} from '../utils/db.server';
 
 export const getAllUsers = async () => {
-  return db.user.findMany();
+    return db.user.findMany({
+        select: {
+            id: true,
+            username: true,
+            email: true,
+            avatarUrl: true,
+            globalRole: true,
+            createdAt: true,
+            updatedAt: true,
+        },
+    });
 };
 
 export const getUserByEmail = async (email:string) => {
@@ -14,6 +24,8 @@ export const getUserByEmail = async (email:string) => {
             username: true,
             email: true,
             password: true,
+            globalRole: true,
+            refreshTokenHash: true,
         },
     });
 };
@@ -28,6 +40,8 @@ export const getUserByUsername = async (username: string) => {
             username: true,
             email: true,
             password: true,
+            globalRole: true,
+            refreshTokenHash: true,
         },
     });
 };
@@ -39,6 +53,8 @@ export const getUserByID = async (id: number) => {
             id: true,
             username: true,
             email: true,
+            avatarUrl: true,
+            globalRole: true,
         },
     });
 };
@@ -47,6 +63,8 @@ export const createUser = async (data: {
     username: string,
     email: string,
     password: string,
+    avatarUrl?: string,
+    globalRole?: "GLOBAL_ADMIN" | "USER",
 }) => {
     return db.user.create({
         data,
@@ -54,6 +72,8 @@ export const createUser = async (data: {
             id: true,
             username: true,
             email: true,
+            avatarUrl: true,
+            globalRole: true,
         },
     });
 };
@@ -62,15 +82,26 @@ export const updateUserByID = async (id:number,
     data: {
         username?:string,
         email?:string,
+        avatarUrl?: string,
 }) => {
     return db.user.update({
         where: {id},
         data,
         select: {
+            id: true,
             username:true,
             email:true,
+            avatarUrl: true,
+            globalRole: true,
         },
     });
+};
+
+export const updateRefreshTokenHash = async (id: number, refreshTokenHash: string | null) => {
+  return db.user.update({
+    where: { id },
+    data: { refreshTokenHash },
+  });
 };
 
 export const deleteUserByID = async (id: number) => {

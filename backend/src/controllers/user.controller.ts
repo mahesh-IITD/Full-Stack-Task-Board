@@ -1,15 +1,18 @@
 import { Request, Response, NextFunction } from 'express';
 import * as UserService from '../services/usersrv';
 import { sendBadRequestResponse, sendNotFoundResponse, sendSuccessNoDataResponse, sendSuccessResponse } from '../utils/responseHandler';
+import { hashPassword } from '../utils/bcryptHandler';
 
 export const createUser = async (req:Request, res:Response, next:NextFunction) => {
     try {
         const {username, email, password} = req.body;
 
+        const hashedPassword = await hashPassword(password);
+
         const user = await UserService.createUser({
             username,
             email,
-            password,
+            password: hashedPassword,
     });
         return sendSuccessResponse(res, user, 201);
     } catch (error) {

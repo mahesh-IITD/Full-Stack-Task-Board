@@ -1,6 +1,5 @@
 //import express, {Express, Request, Response} from "express";
 import cors from "cors";
-import morgan from "morgan";
 import {prisma} from "./lib/prisma";
 
 //const app = express();

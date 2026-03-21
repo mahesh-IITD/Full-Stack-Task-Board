@@ -4,15 +4,30 @@ import { sendBadRequestResponse, sendNotFoundResponse, sendSuccessNoDataResponse
 
 export const createTask = async (req: Request, res:Response, next: NextFunction) => {
     try {
-        const {title, boardId, reporterId, type, parentId} = req.body;
+        const {title, boardId, reporterId, type, parentId, status} = req.body;
         
         if (!title || !boardId || !reporterId || !type) {
             return sendBadRequestResponse(res, "Title, BoardId, ReporterId, Types are required ")
         }
 
-    if ((type === "TASK" || type === "BUG") && !parentId) {
-      return sendBadRequestResponse(res, "Task/Bug must have parent Story 😞");
-    }
+        const allowedTypes = ["STORY", "TASK", "BUG"];
+        if (!allowedTypes.includes(type)) {
+            return sendBadRequestResponse(res, "Invalid Task Type");
+        }
+
+        const allowedStatus = ["TODO", "IN_PROGRESS", "REVIEW", "DONE"];
+        if (status && !allowedStatus.includes(status)) {
+        return sendBadRequestResponse(res, "Invalid Status");        
+        }
+
+
+        if ((type === "TASK" || type === "BUG") && !parentId) {
+            return sendBadRequestResponse(res, "Task/Bug must have parent Story 😞");
+        }
+
+        if (type === "STORY" && parentId) {
+            return sendBadRequestResponse(res, "Story cannot have parent");
+        }
 
         const task = await TaskService.createTask(req.body);
         return sendSuccessResponse(res, task, 201);
@@ -51,7 +66,7 @@ export const updateTask = async (req: Request, res: Response, next: NextFunction
     const id = parseInt(req.params.id as string, 10);
     const data = req.body;
 
-    const updatedTask = await TaskService.updateTaskByID(id, data);
+        const updatedTask = await TaskService.updateTaskByID(id, data, req.user?.id);
 
     return sendSuccessResponse(res, updatedTask);
   } catch (error) {
