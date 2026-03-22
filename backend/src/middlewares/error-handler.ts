@@ -15,21 +15,23 @@ export const errorHandler = (error:any, request:Request, response:Response, next
 
     //handle prisma error
     if(error instanceof PrismaClientKnownRequestError){
-        const res = process.env.APP_ENV == 'development'
-            ? {error:'Prisma Error Occured', details: error}
-            : {error: 'Error occured'};
-        return sendBadRequestResponse(response, res); 
+        const message = process.env.APP_ENV == 'development'
+            ? `Prisma Error Occured: ${error.message}`
+            : 'Error occured';
+        return sendBadRequestResponse(response, message);
     }
 
     //handle jwt error
     if(error instanceof JsonWebTokenError) {
-        const res = process.env.APP_ENV == 'development'
-            ? {error:'Jwt Error Occured', message: error}
-            : {error: 'Error occured'};
-        return sendBadRequestResponse(response, res); 
+        const message = process.env.APP_ENV == 'development'
+            ? `Jwt Error Occured: ${error.message}`
+            : 'Error occured';
+        return sendBadRequestResponse(response, message);
     }
 
     //handle different types of errors
-    const res = process.env.APP_ENV == 'development' ? {message:error.message} : {message: 'Internal Server Error'};
-    return sendBadRequestResponse(response, res);
+    const message = process.env.APP_ENV == 'development'
+        ? (error?.message || 'Unknown error')
+        : 'Internal Server Error';
+    return sendBadRequestResponse(response, message);
 }

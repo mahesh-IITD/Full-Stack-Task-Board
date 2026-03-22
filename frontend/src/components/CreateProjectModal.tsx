@@ -1,5 +1,5 @@
 import { useState, useContext } from 'react';
-import { ProjectContext, type Project } from '../context/ProjectContext';
+import { ProjectContext } from '../context/ProjectContext';
  //reusing the existing Task Modal CSS
 import styles from './CreateTaskModal.module.css'; 
 
@@ -9,32 +9,24 @@ interface ModalProps {
 }
 
 export default function CreateProjectModal({ isOpen, onClose }: ModalProps) {
-  const { dispatch } = useContext(ProjectContext);
+  const { createProject } = useContext(ProjectContext);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (name.trim() === '') return;
 
-    const timestamp = new Date().toLocaleString();
-    
-    const newProject: Project = {
-      id: `proj-${Date.now()}`,
-      name,
-      description,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      status: 'active'
-    };
-
-    dispatch({ type: 'ADD_PROJECT', payload: newProject });
-    
-    setName('');
-    setDescription('');
-    onClose();
+    try {
+      await createProject(name, description);
+      setName('');
+      setDescription('');
+      onClose();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to create project');
+    }
   };
 
   return (

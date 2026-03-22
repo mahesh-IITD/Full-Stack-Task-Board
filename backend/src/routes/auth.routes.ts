@@ -13,4 +13,6 @@ router.post('/logout', protectUser, UserController.logout)
 
 router.get('/profile', protectUser, UserController.getProfile)
 
+router.patch('/profile', protectUser, UserController.updateProfile)
+
 export default router;

@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import * as ProjectService from '../services/projectsrv';
+import * as UserService from '../services/usersrv';
 import { sendBadRequestResponse, sendNotFoundResponse, sendSuccessNoDataResponse, sendSuccessResponse } from '../utils/responseHandler';
 
 export const createProject = async (req: Request, res:Response, next: NextFunction) => {
@@ -94,12 +95,12 @@ export const archiveProject = async (req: Request, res: Response,next: NextFunct
 export const upsertProjectMember = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const projectId = Number(req.params.projectId);
-    const { userId, role } = req.body;
+    const { userId, username, role } = req.body;
 
-    if (Number.isNaN(projectId) || !userId || !role) {
+    if (Number.isNaN(projectId) || !role) {
       return sendBadRequestResponse(
         res,
-        "projectId, userId and role are required"
+        "projectId and role are required"
       );
     }
 
@@ -109,9 +110,29 @@ export const upsertProjectMember = async (req: Request, res: Response, next: Nex
       return sendBadRequestResponse(res, "Invalid role");
     }
 
+    let resolvedUserId: number | null = null;
+
+    if (userId !== undefined && userId !== null && userId !== '') {
+      const parsedUserId = Number(userId);
+      if (Number.isNaN(parsedUserId)) {
+        return sendBadRequestResponse(res, "Invalid userId");
+      }
+      resolvedUserId = parsedUserId;
+    } else if (typeof username === 'string' && username.trim().length > 0) {
+      const user = await UserService.getUserByUsername(username.trim());
+      if (!user) {
+        return sendBadRequestResponse(res, "User not found");
+      }
+      resolvedUserId = user.id;
+    }
+
+    if (!resolvedUserId) {
+      return sendBadRequestResponse(res, "Either userId or username is required");
+    }
+
     const member = await ProjectService.addOrUpdateProjectMember(
       projectId,
-      Number(userId),
+      resolvedUserId,
       role
     );
 
@@ -132,6 +153,22 @@ export const listMembers = async (req: Request, res: Response, next: NextFunctio
     } catch (error) {
         next(error);
     }
+};
+
+export const removeMember = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const projectId = Number(req.params.projectId);
+    const userId = Number(req.params.userId);
+
+    if (Number.isNaN(projectId) || Number.isNaN(userId)) {
+      return sendBadRequestResponse(res, 'Invalid projectId or userId');
+    }
+
+    await ProjectService.removeProjectMember(projectId, userId);
+    return sendSuccessNoDataResponse(res, 'Member removed');
+  } catch (error) {
+    next(error);
+  }
 };
 
 

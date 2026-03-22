@@ -78,6 +78,36 @@ export const getProfile = async ( req: Request, res: Response,next: NextFunction
   }
 };
 
+export const updateProfile = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) {
+      return sendUnauthorizedResponse(res, 'Unauthorized');
+    }
+
+    const { username, email, avatarUrl } = req.body;
+    const data: { username?: string; email?: string; avatarUrl?: string } = {};
+
+    if (typeof username === 'string' && username.trim().length > 0) {
+      data.username = username.trim();
+    }
+    if (typeof email === 'string' && email.trim().length > 0) {
+      data.email = email.trim();
+    }
+    if (typeof avatarUrl === 'string') {
+      data.avatarUrl = avatarUrl.trim();
+    }
+
+    if (Object.keys(data).length === 0) {
+      return sendBadRequestResponse(res, 'At least one field is required');
+    }
+
+    const updatedProfile = await UserService.updateUserByID(req.user.id, data);
+    return sendSuccessResponse(res, updatedProfile);
+  } catch (error) {
+    next(error);
+  }
+};
+
 
 export const validateSignupData = (request: Request, response: Response, next: NextFunction) => {
     const { username, email, password } = request.body;

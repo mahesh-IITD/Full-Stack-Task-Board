@@ -1,6 +1,5 @@
 import { useState, useContext } from 'react';
-import { TaskContext, type Task } from '../context/TaskContext';
-import { NotificationContext } from '../context/NotificationContext';
+import { TaskContext } from '../context/TaskContext';
 import { AuthContext } from '../context/AuthContext';
 import styles from './CreateTaskModal.module.css';
 
@@ -11,8 +10,7 @@ interface ModalProps {
 }
 
 export default function CreateTaskModal({ isOpen, onClose, projectId }: ModalProps) {
-  const { state: taskState, dispatch: taskDispatch } = useContext(TaskContext);
-  const { dispatch: notifDispatch } = useContext(NotificationContext);
+  const { state: taskState, createTask } = useContext(TaskContext);
   const { authState } = useContext(AuthContext);
   
   const [title, setTitle] = useState('');
@@ -29,43 +27,31 @@ export default function CreateTaskModal({ isOpen, onClose, projectId }: ModalPro
   // selecting stories that belong to this specific project
   const projectStories = taskState.stories.filter(s => s.projectId === projectId);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (title.trim() === '') return;
 
-    const newTask: Task = {
-      id: `t-${Date.now()}`,
-      title,
-      description,
-      status: 'To Do', 
-      priority,
-      assignee: assignee || 'Unassigned',
-      reporter,
-      dueDate,
-      type,
-      projectId,
-      storyId: storyId === '' ? undefined : storyId 
-    };
-
-    taskDispatch({ type: 'ADD_TASK', payload: newTask });
-
-    if (assignee && assignee.trim() !== '') {
-      notifDispatch({
-        type: 'ADD_NOTIFICATION',
-        payload: {
-          id: `n-${Date.now()}`,
-          message: `You were assigned a new task: "${title}"`,
-          isRead: false,
-          timestamp: new Date().toLocaleString(),
-          recipient: assignee.trim() 
-        }
+    try {
+      await createTask({
+        title,
+        description,
+        status: 'To Do',
+        priority,
+        assignee: assignee || 'Unassigned',
+        reporter,
+        dueDate,
+        type,
+        projectId,
+        storyId: storyId === '' ? undefined : storyId,
       });
-    }
 
-    setTitle(''); setDescription(''); setType('Task'); setPriority('Medium');
-    setAssignee(''); setReporter(authState.currentUser?.name || 'Unknown');
-    setDueDate(''); setStoryId('');
-    onClose();
+      setTitle(''); setDescription(''); setType('Task'); setPriority('Medium');
+      setAssignee(''); setReporter(authState.currentUser?.name || 'Unknown');
+      setDueDate(''); setStoryId('');
+      onClose();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to create issue');
+    }
   };
 
   return (

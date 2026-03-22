@@ -4,7 +4,7 @@ import { AuthContext } from '../context/AuthContext';
 import styles from './Login.module.css';
 
 export default function Login() {
-  const { authState, authDispatch } = useContext(AuthContext);
+  const { login, signup, loading } = useContext(AuthContext);
   const navigate = useNavigate();
 
   // State to toggle between Login and Signup modes
@@ -15,30 +15,17 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (isSignUp) {
-      const newUser = {
-        id: `u-${Date.now()}`,
-        name: name,
-        email: email,
-      };
-      
-      authDispatch({ type: 'SIGNUP', payload: newUser });
-      
-      navigate('/projects');
-
-    } else {
-      // LOG IN LOGIC 
-      const existingUser = authState.users.find(u => u.email === email);
-      
-      if (existingUser) {
-        authDispatch({ type: 'LOGIN', payload: existingUser });
-        navigate('/projects'); 
+    try {
+      if (isSignUp) {
+        await signup(name, email, password);
       } else {
-        alert("Account not found! Please check your email or Sign Up.");
+        await login(email, password);
       }
+      navigate('/projects');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Authentication failed');
     }
   };
 
@@ -83,7 +70,7 @@ export default function Login() {
             />
           </div>
 
-          <button type="submit" className={styles.submitBtn}>
+          <button type="submit" className={styles.submitBtn} disabled={loading}>
             {isSignUp ? 'Sign Up' : 'Log In'}
           </button>
         </form>

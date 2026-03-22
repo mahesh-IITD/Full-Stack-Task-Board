@@ -37,3 +37,20 @@ export const markNotificationAsRead = async (id: number, userId: number) => {
     },
   });
 };
+
+export const deleteNotification = async (id: number, userId: number) => {
+  const notification = await db.notification.findFirst({
+    where: {
+      id,
+      userId,
+    },
+  });
+
+  if (!notification) {
+    throw new Error('Notification not Found🙃');
+  }
+
+  await db.notification.delete({
+    where: { id },
+  });
+};

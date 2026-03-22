@@ -34,3 +34,23 @@ export const markAsRead = async (req: Request, res:Response, next: NextFunction)
         next(error);
     }
 };
+
+export const removeNotification = async (req: Request, res:Response, next: NextFunction) => {
+    try {
+        const id = Number(req.params.id);
+
+        if (Number.isNaN(id)) {
+            return sendBadRequestResponse(res, "Invalid notification Id");
+        }
+
+        if (!req.user?.id) {
+            return sendUnauthorizedResponse(res, "Unauthorized");
+        }
+
+        await NotificationService.deleteNotification(id, req.user.id);
+
+        return sendSuccessNoDataResponse(res);
+    } catch (error) {
+        next(error);
+    }
+};

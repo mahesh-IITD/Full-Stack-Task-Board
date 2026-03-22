@@ -1,4 +1,6 @@
-import { createContext, useReducer, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { api } from '../lib/api';
+import { AuthContext } from './AuthContext';
 
 export type Task = { 
   id: string; 
@@ -17,6 +19,7 @@ export type Task = {
 export type Story = { 
   id: string; 
   title: string; 
+  assignee: string;
   statusMode: 'auto' | 'manual'; 
   manualStatus: string;
   projectId: string; 
@@ -32,74 +35,319 @@ export type Comment = {
 
 type State = { tasks: Task[]; stories: Story[]; comments: Comment[] };
 
-type Action =
-  | { type: 'MOVE_TASK'; payload: { taskId: string; newStatus: string } }
-  | { type: 'ADD_TASK'; payload: Task }
-  | { type: 'DELETE_TASK'; payload: string }
-  | { type: 'EDIT_TASK'; payload: Task }
-  | { type: 'ADD_STORY'; payload: Story } 
-  | { type: 'DELETE_STORY'; payload: string } 
-  | { type: 'UPDATE_STORY_MODE'; payload: { storyId: string; mode: 'auto' | 'manual' } }
-  | { type: 'UPDATE_STORY_STATUS'; payload: { storyId: string; status: string } }
-  | { type: 'ADD_COMMENT'; payload: Comment };
-
 const initialState: State = {
-  tasks: [
-    { id: 't1', title: 'Setup Vite + React', description: 'Initialize repo.', status: 'Done', priority: 'High', assignee: 'Mahesh', reporter: 'Mahesh', dueDate: '2026-03-25', type: 'Task', storyId: 's1', projectId: 'p1' },
-    { id: 't2', title: 'Create Login UI', description: 'Build form.', status: 'Done', priority: 'Medium', assignee: 'Nisha', reporter: 'Mahesh', dueDate: '2026-03-26', type: 'Task', storyId: 's1', projectId: 'p1' },
-    { id: 't3', title: 'Build Board Layout', description: 'CSS Grid.', status: 'In Progress', priority: 'Critical', assignee: 'Mahesh', reporter: 'Nisha', dueDate: '2026-03-28', type: 'Task', storyId: 's2', projectId: 'p1' },
-    { id: 't4', title: 'Implement Drag and Drop', description: 'HTML5 API.', status: 'To Do', priority: 'High', assignee: 'Mahesh', reporter: 'Mahesh', dueDate: '2026-03-30', type: 'Task', storyId: 's2', projectId: 'p1' }
-  ],
-  stories: [
-    { id: 's1', title: 'As a user, I want to log in securely.', statusMode: 'auto', manualStatus: 'To Do', projectId: 'p1' },
-    { id: 's2', title: 'As a user, I want to drag and drop tasks.', statusMode: 'manual', manualStatus: 'In Progress', projectId: 'p1' }
-  ],
+  tasks: [],
+  stories: [],
   comments: []
 };
 
-function taskReducer(state: State, action: Action): State {
-  switch (action.type) {
-    case 'MOVE_TASK':
-      return { ...state, tasks: state.tasks.map(task => task.id === action.payload.taskId ? { ...task, status: action.payload.newStatus } : task) };
-    
-    case 'ADD_TASK':
-      if (state.tasks.some(t => t.id === action.payload.id)) return state; 
-      return { ...state, tasks: [...state.tasks, action.payload] };
-      
-    case 'DELETE_TASK':
-      return { ...state, tasks: state.tasks.filter(task => task.id !== action.payload) };
-      
-    case 'EDIT_TASK':
-      return { ...state, tasks: state.tasks.map(task => task.id === action.payload.id ? action.payload : task) };
+type RawTask = {
+  id: number;
+  title: string;
+  description?: string | null;
+  status: 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE';
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  type: 'STORY' | 'TASK' | 'BUG';
+  assignee?: { username: string } | null;
+  reporter?: { username: string } | null;
+  dueDate?: string | null;
+  parentId?: number | null;
+  boardId: number;
+};
 
-    case 'ADD_STORY':
-      if (state.stories.some(s => s.id === action.payload.id)) return state;
-      return { ...state, stories: [...state.stories, action.payload] };
-      
-    case 'DELETE_STORY':
-      return { 
-        ...state, 
-        stories: state.stories.filter(s => s.id !== action.payload),
-        tasks: state.tasks.map(t => t.storyId === action.payload ? { ...t, storyId: undefined } : t)
-      };
+type RawBoard = {
+  id: number;
+};
 
-    case 'UPDATE_STORY_MODE':
-      return { ...state, stories: state.stories.map(story => story.id === action.payload.storyId ? { ...story, statusMode: action.payload.mode } : story) };
-      
-    case 'UPDATE_STORY_STATUS':
-      return { ...state, stories: state.stories.map(story => story.id === action.payload.storyId ? { ...story, manualStatus: action.payload.status } : story) };
-      
-    case 'ADD_COMMENT':
-      return { ...state, comments: [...state.comments, action.payload] };
-      
-    default:
-      return state;
-  }
-}
+type RawComment = {
+  id: number;
+  taskId: number;
+  comment: string;
+  createdAt: string;
+  user: { username: string };
+};
 
-export const TaskContext = createContext<{ state: State; dispatch: React.Dispatch<Action>; }>({ state: initialState, dispatch: () => null });
+const statusToUi: Record<RawTask['status'], string> = {
+  TODO: 'To Do',
+  IN_PROGRESS: 'In Progress',
+  REVIEW: 'Review',
+  DONE: 'Done',
+};
+
+const statusToApi: Record<string, RawTask['status']> = {
+  'To Do': 'TODO',
+  'In Progress': 'IN_PROGRESS',
+  Review: 'REVIEW',
+  Done: 'DONE',
+};
+
+const priorityToUi: Record<RawTask['priority'], Task['priority']> = {
+  LOW: 'Low',
+  MEDIUM: 'Medium',
+  HIGH: 'High',
+  URGENT: 'Critical',
+};
+
+const priorityToApi: Record<Task['priority'], RawTask['priority']> = {
+  Low: 'LOW',
+  Medium: 'MEDIUM',
+  High: 'HIGH',
+  Critical: 'URGENT',
+};
+
+type StoryMeta = Record<string, { statusMode: 'auto' | 'manual'; manualStatus: string }>;
+
+export const TaskContext = createContext<{
+  state: State;
+  loading: boolean;
+  loadProjectBoardData: (projectId: string) => Promise<void>;
+  createTask: (payload: Omit<Task, 'id'>) => Promise<void>;
+  updateTask: (task: Task) => Promise<void>;
+  deleteTask: (taskId: string) => Promise<void>;
+  moveTask: (taskId: string, newStatus: string) => Promise<void>;
+  createStory: (projectId: string, title: string, assigneeUsername?: string) => Promise<void>;
+  deleteStory: (storyId: string) => Promise<void>;
+  updateStoryMode: (storyId: string, mode: 'auto' | 'manual') => Promise<void>;
+  updateStoryStatus: (storyId: string, status: string) => Promise<void>;
+  addComment: (taskId: string, text: string) => Promise<void>;
+}>({
+  state: initialState,
+  loading: false,
+  loadProjectBoardData: async () => {},
+  createTask: async () => {},
+  updateTask: async () => {},
+  deleteTask: async () => {},
+  moveTask: async () => {},
+  createStory: async () => {},
+  deleteStory: async () => {},
+  updateStoryMode: async () => {},
+  updateStoryStatus: async () => {},
+  addComment: async () => {},
+});
 
 export function TaskProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(taskReducer, initialState);
-  return <TaskContext.Provider value={{ state, dispatch }}>{children}</TaskContext.Provider>;
+  const { authState } = useContext(AuthContext);
+  const [state, setState] = useState<State>(initialState);
+  const [loading, setLoading] = useState(false);
+  const [boardIdByProject, setBoardIdByProject] = useState<Record<string, number>>({});
+  const [storyMeta, setStoryMeta] = useState<StoryMeta>({});
+
+  const loadProjectBoardData = useCallback(async (projectId: string) => {
+    setLoading(true);
+    try {
+      const boards = await api.get<RawBoard[]>(`/boards/project/${projectId}`);
+      const boardId = boards[0]?.id;
+      if (!boardId) {
+        setState((prev) => ({
+          tasks: prev.tasks.filter((task) => task.projectId !== projectId),
+          stories: prev.stories.filter((story) => story.projectId !== projectId),
+          comments: prev.comments,
+        }));
+        return;
+      }
+
+      setBoardIdByProject((prev) => ({ ...prev, [projectId]: boardId }));
+      const tasks = await api.get<RawTask[]>(`/tasks/board/${boardId}`);
+
+      const taskItems: Task[] = tasks
+        .filter((task) => task.type !== 'STORY')
+        .map((task) => ({
+          id: String(task.id),
+          title: task.title,
+          description: task.description || '',
+          status: statusToUi[task.status],
+          priority: priorityToUi[task.priority],
+          assignee: task.assignee?.username || 'Unassigned',
+          reporter: task.reporter?.username || 'Unknown',
+          dueDate: task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : '',
+          type: task.type === 'BUG' ? 'Bug' : 'Task',
+          storyId: task.parentId ? String(task.parentId) : undefined,
+          projectId,
+        }));
+
+      const storyItems: Story[] = tasks
+        .filter((task) => task.type === 'STORY')
+        .map((task) => {
+          const id = String(task.id);
+          const meta = storyMeta[id];
+          return {
+            id,
+            title: task.title,
+            assignee: task.assignee?.username || 'Unassigned',
+            statusMode: meta?.statusMode || 'auto',
+            manualStatus: meta?.manualStatus || statusToUi[task.status],
+            projectId,
+          };
+        });
+
+      const taskCommentsByTask = await Promise.all(
+        taskItems.map(async (task) => {
+          const comments = await api.get<RawComment[]>(`/comments/task/${task.id}`);
+          return comments.map((comment) => ({
+            id: String(comment.id),
+            taskId: String(comment.taskId),
+            author: comment.user.username,
+            text: comment.comment,
+            timestamp: new Date(comment.createdAt).toLocaleString(),
+          }));
+        })
+      );
+
+      setState((prev) => ({
+        tasks: [...prev.tasks.filter((task) => task.projectId !== projectId), ...taskItems],
+        stories: [...prev.stories.filter((story) => story.projectId !== projectId), ...storyItems],
+        comments: [
+          ...prev.comments.filter((comment) => !taskItems.some((task) => task.id === comment.taskId)),
+          ...taskCommentsByTask.flat(),
+        ],
+      }));
+    } finally {
+      setLoading(false);
+    }
+  }, [storyMeta]);
+
+  const createTask = useCallback(async (payload: Omit<Task, 'id'>) => {
+    const boardId = boardIdByProject[payload.projectId];
+    if (!boardId) throw new Error('No board found for this project.');
+    if (!authState.currentUser?.id) throw new Error('Login required');
+
+    const storyTaskId = payload.storyId ? Number(payload.storyId) : undefined;
+    const dueDate = payload.dueDate ? new Date(payload.dueDate).toISOString() : undefined;
+    await api.post('/tasks', {
+      title: payload.title,
+      description: payload.description,
+      type: payload.type === 'Bug' ? 'BUG' : 'TASK',
+      priority: priorityToApi[payload.priority],
+      boardId,
+      reporterId: authState.currentUser.id,
+      assigneeUsername: payload.assignee,
+      dueDate,
+      parentId: storyTaskId,
+      status: statusToApi[payload.status] || 'TODO',
+    });
+
+    await loadProjectBoardData(payload.projectId);
+  }, [boardIdByProject, authState.currentUser?.id, loadProjectBoardData]);
+
+  const updateTask = useCallback(async (task: Task) => {
+    const dueDate = task.dueDate ? new Date(task.dueDate).toISOString() : null;
+    await api.put(`/tasks/${task.id}`, {
+      title: task.title,
+      description: task.description,
+      priority: priorityToApi[task.priority],
+      dueDate,
+      status: statusToApi[task.status],
+      parentId: task.storyId ? Number(task.storyId) : null,
+      assigneeUsername: task.assignee,
+    });
+    await loadProjectBoardData(task.projectId);
+  }, [loadProjectBoardData]);
+
+  const deleteTask = useCallback(async (taskId: string) => {
+    const task = state.tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    await api.delete(`/tasks/${taskId}`);
+    await loadProjectBoardData(task.projectId);
+  }, [state.tasks, loadProjectBoardData]);
+
+  const moveTask = useCallback(async (taskId: string, newStatus: string) => {
+    const task = state.tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    await api.put(`/tasks/${taskId}`, { status: statusToApi[newStatus] });
+    await loadProjectBoardData(task.projectId);
+  }, [state.tasks, loadProjectBoardData]);
+
+  const createStory = useCallback(async (projectId: string, title: string, assigneeUsername?: string) => {
+    const boardId = boardIdByProject[projectId];
+    if (!boardId) throw new Error('No board found for this project.');
+    if (!authState.currentUser?.id) throw new Error('Login required');
+
+    const payload: any = {
+      title,
+      type: 'STORY',
+      priority: 'MEDIUM',
+      boardId,
+      reporterId: authState.currentUser.id,
+      status: 'TODO',
+    };
+
+    if (assigneeUsername && assigneeUsername.trim()) {
+      payload.assigneeUsername = assigneeUsername.trim();
+    }
+
+    await api.post('/tasks', payload);
+
+    await loadProjectBoardData(projectId);
+  }, [boardIdByProject, authState.currentUser?.id, loadProjectBoardData]);
+
+  const deleteStory = useCallback(async (storyId: string) => {
+    const story = state.stories.find((item) => item.id === storyId);
+    if (!story) return;
+    await api.delete(`/tasks/${storyId}`);
+    await loadProjectBoardData(story.projectId);
+  }, [state.stories, loadProjectBoardData]);
+
+  const updateStoryMode = useCallback(async (storyId: string, mode: 'auto' | 'manual') => {
+    setStoryMeta((prev) => ({
+      ...prev,
+      [storyId]: {
+        statusMode: mode,
+        manualStatus: prev[storyId]?.manualStatus || 'To Do',
+      },
+    }));
+  }, []);
+
+  const updateStoryStatus = useCallback(async (storyId: string, status: string) => {
+    const story = state.stories.find((item) => item.id === storyId);
+    if (!story) return;
+    await api.put(`/tasks/${storyId}`, { status: statusToApi[status] || 'TODO' });
+    setStoryMeta((prev) => ({
+      ...prev,
+      [storyId]: {
+        statusMode: prev[storyId]?.statusMode || 'manual',
+        manualStatus: status,
+      },
+    }));
+    await loadProjectBoardData(story.projectId);
+  }, [state.stories, loadProjectBoardData]);
+
+  const addComment = useCallback(async (taskId: string, text: string) => {
+    const task = state.tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    await api.post('/comments', {
+      taskId: Number(taskId),
+      comment: text,
+    });
+    await loadProjectBoardData(task.projectId);
+  }, [state.tasks, loadProjectBoardData]);
+
+  const value = useMemo(() => ({
+    state,
+    loading,
+    loadProjectBoardData,
+    createTask,
+    updateTask,
+    deleteTask,
+    moveTask,
+    createStory,
+    deleteStory,
+    updateStoryMode,
+    updateStoryStatus,
+    addComment,
+  }), [
+    state,
+    loading,
+    loadProjectBoardData,
+    createTask,
+    updateTask,
+    deleteTask,
+    moveTask,
+    createStory,
+    deleteStory,
+    updateStoryMode,
+    updateStoryStatus,
+    addComment,
+  ]);
+
+  return <TaskContext.Provider value={value}>{children}</TaskContext.Provider>;
 }

@@ -9,8 +9,8 @@ interface TeamProps {
 }
 
 export default function TeamManagementModal({ isOpen, onClose, projectId }: TeamProps) {
-  const { state, dispatch } = useContext(ProjectContext);
-  const [newMemberName, setNewMemberName] = useState('');
+  const { state, addOrUpdateMember, removeMember } = useContext(ProjectContext);
+  const [newMemberIdentifier, setNewMemberIdentifier] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<'Admin' | 'Member' | 'Viewer'>('Viewer');
 
   if (!isOpen) return null;
@@ -18,29 +18,40 @@ export default function TeamManagementModal({ isOpen, onClose, projectId }: Team
   const project = state.projects.find(p => p.id === projectId);
   if (!project) return null;
 
-  const handleAddMember = (e: React.FormEvent) => {
+  const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newMemberName.trim() === '') return;
+    if (newMemberIdentifier.trim() === '') return;
     
-    // Check if user is already in the project
-    if (project.members.some(m => m.name.toLowerCase() === newMemberName.trim().toLowerCase())) {
-      alert("User is already in this project.");
+    try {
+      await addOrUpdateMember(projectId, newMemberIdentifier.trim(), newMemberRole);
+      setNewMemberIdentifier('');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to update member');
+    }
+  };
+
+  const handleRoleChange = async (userId: number | undefined, newRole: 'Admin' | 'Member' | 'Viewer') => {
+    if (!userId) {
+      alert('This member is missing userId and cannot be updated.');
       return;
     }
-
-    dispatch({
-      type: 'ADD_MEMBER',
-      payload: { projectId, member: { name: newMemberName.trim(), role: newMemberRole } }
-    });
-    setNewMemberName('');
+    try {
+      await addOrUpdateMember(projectId, userId, newRole);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to update role');
+    }
   };
 
-  const handleRemove = (name: string) => {
-    dispatch({ type: 'REMOVE_MEMBER', payload: { projectId, memberName: name } });
-  };
-
-  const handleRoleChange = (name: string, newRole: 'Admin' | 'Member' | 'Viewer') => {
-    dispatch({ type: 'UPDATE_ROLE', payload: { projectId, memberName: name, newRole } });
+  const handleRemove = async (userId: number | undefined) => {
+    if (!userId) {
+      alert('This member is missing userId and cannot be removed.');
+      return;
+    }
+    try {
+      await removeMember(projectId, userId);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to remove member');
+    }
   };
 
   return (
@@ -53,8 +64,8 @@ export default function TeamManagementModal({ isOpen, onClose, projectId }: Team
 
         <div style={{ padding: '20px' }}>
           <form onSubmit={handleAddMember} style={{ display: 'flex', gap: '10px', marginBottom: '30px' }}>
-            <input type="text" value={newMemberName} onChange={e => setNewMemberName(e.target.value)} placeholder="Username to add..." required style={{ flex: 1, padding: '8px', borderRadius: '4px', border: '1px solid #dfe1e6' }} />
-            <select value={newMemberRole} onChange={e => setNewMemberRole(e.target.value as any)} style={{ padding: '8px', borderRadius: '4px', border: '1px solid #dfe1e6' }}>
+            <input type="text" value={newMemberIdentifier} onChange={e => setNewMemberIdentifier(e.target.value)} placeholder="Username or User ID..." required style={{ flex: 1, padding: '8px', borderRadius: '4px', border: '1px solid #dfe1e6' }} />
+            <select value={newMemberRole} onChange={e => setNewMemberRole(e.target.value as 'Admin' | 'Member' | 'Viewer')} style={{ padding: '8px', borderRadius: '4px', border: '1px solid #dfe1e6' }}>
               <option value="Admin">Admin</option>
               <option value="Member">Member</option>
               <option value="Viewer">Viewer</option>
@@ -68,12 +79,12 @@ export default function TeamManagementModal({ isOpen, onClose, projectId }: Team
               <div key={member.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px', backgroundColor: '#f4f5f7', borderRadius: '4px' }}>
                 <strong style={{ color: '#172b4d' }}>{member.name}</strong>
                 <div style={{ display: 'flex', gap: '10px' }}>
-                  <select value={member.role} onChange={e => handleRoleChange(member.name, e.target.value as any)} style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #dfe1e6' }}>
+                  <select value={member.role} onChange={e => void handleRoleChange(member.userId, e.target.value as 'Admin' | 'Member' | 'Viewer')} style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #dfe1e6' }}>
                     <option value="Admin">Admin</option>
                     <option value="Member">Member</option>
                     <option value="Viewer">Viewer</option>
                   </select>
-                  <button onClick={() => handleRemove(member.name)} style={{ padding: '4px 8px', backgroundColor: '#ffebe6', color: '#de350b', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Remove</button>
+                    <button onClick={() => void handleRemove(member.userId)} style={{ padding: '4px 8px', backgroundColor: '#ffebe6', color: '#de350b', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Remove</button>
                 </div>
               </div>
             ))}

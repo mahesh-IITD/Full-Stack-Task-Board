@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { TaskContext, type Story } from '../context/TaskContext';
 import { AuthContext } from '../context/AuthContext';
@@ -13,8 +13,15 @@ import styles from './Board.module.css';
 export default function Board() {
   const { projectId } = useParams<{ projectId: string }>(); 
   
-  const { state: taskState, dispatch: taskDispatch } = useContext(TaskContext);
-  const { state: projectState } = useContext(ProjectContext);
+  const {
+    state: taskState,
+    loadProjectBoardData,
+    moveTask,
+    deleteStory,
+    updateStoryMode,
+    updateStoryStatus,
+  } = useContext(TaskContext);
+  const { state: projectState, refreshProjects } = useContext(ProjectContext);
   const { authState } = useContext(AuthContext);
   
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -27,6 +34,16 @@ export default function Board() {
   const [filterAssignee, setFilterAssignee] = useState('');
   const [filterPriority, setFilterPriority] = useState('');
   const [filterType, setFilterType] = useState('');
+
+  useEffect(() => {
+    void refreshProjects();
+  }, [refreshProjects]);
+
+  useEffect(() => {
+    if (projectId) {
+      void loadProjectBoardData(projectId);
+    }
+  }, [projectId, loadProjectBoardData]);
 
   const tasks = taskState.tasks.filter(t => t.projectId === projectId);
   const stories = taskState.stories.filter(s => s.projectId === projectId);
@@ -102,7 +119,7 @@ export default function Board() {
         return;
       }
     }
-    taskDispatch({ type: 'MOVE_TASK', payload: { taskId: draggedTaskId, newStatus: newColumnName } });
+    void moveTask(draggedTaskId, newColumnName);
   };
 
   return (
@@ -169,18 +186,21 @@ export default function Board() {
                 <div key={story.id} className={styles.storyCard}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
                     <div><strong>{story.id.toUpperCase()}</strong>: {story.title}</div>
-                    {canEdit && <button onClick={() => { if (window.confirm('Delete this story? All linked tasks will be un-linked.')) taskDispatch({ type: 'DELETE_STORY', payload: story.id }); }} style={{ background: 'none', border: 'none', color: '#de350b', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold', padding: 0 }}>Delete</button>}
+                    {canEdit && <button onClick={() => { if (window.confirm('Delete this story? All linked tasks will be removed.')) void deleteStory(story.id); }} style={{ background: 'none', border: 'none', color: '#de350b', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold', padding: 0 }}>Delete</button>}
                   </div>
                   
-                  <span className={`${styles.statusBadge} ${badgeColorClass}`}>{currentStatus}</span>
+                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '8px' }}>
+                    <span className={`${styles.statusBadge} ${badgeColorClass}`}>{currentStatus}</span>
+                    <span style={{ fontSize: '12px', color: '#5e6c84', fontWeight: 500 }}>Assignee: {story.assignee}</span>
+                  </div>
                   
                   {canEdit && (
                     <div className={styles.storyControls}>
-                      <select className={styles.storySelect} value={story.statusMode} onChange={(e) => taskDispatch({ type: 'UPDATE_STORY_MODE', payload: { storyId: story.id, mode: e.target.value as 'auto' | 'manual' } })}>
+                      <select className={styles.storySelect} value={story.statusMode} onChange={(e) => void updateStoryMode(story.id, e.target.value as 'auto' | 'manual')}>
                         <option value="auto">Auto</option><option value="manual">Manual</option>
                       </select>
                       {story.statusMode === 'manual' && (
-                        <select className={styles.storySelect} value={story.manualStatus} onChange={(e) => taskDispatch({ type: 'UPDATE_STORY_STATUS', payload: { storyId: story.id, status: e.target.value } })}>
+                        <select className={styles.storySelect} value={story.manualStatus} onChange={(e) => void updateStoryStatus(story.id, e.target.value)}>
                           <option value="To Do">To Do</option><option value="In Progress">In Progress</option><option value="Review">Review</option><option value="Done">Done</option>
                         </select>
                       )}

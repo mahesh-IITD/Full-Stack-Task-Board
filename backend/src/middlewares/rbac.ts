@@ -8,40 +8,54 @@ const roleWeight: Record<'VIEWER' | 'MEMBER' | 'ADMIN', number> = {
   ADMIN: 3,
 };
 
+const parseId = (value: unknown): number | null => {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return null;
+  }
+  return parsed;
+};
+
 const parseProjectId = async (request: Request): Promise<number | null> => {
   const candidate =
     request.params.projectId ||
-    request.body.projectId ||
+    request.body?.projectId ||
     request.query.projectId;
 
-  const projectId = Number(candidate);
-  if (!Number.isNaN(projectId)) {
+  const projectId = parseId(candidate);
+  if (projectId) {
     return projectId;
   }
 
-  const boardId = Number(request.params.boardId || request.body.boardId);
-  if (!Number.isNaN(boardId)) {
+  const boardId = parseId(request.params.boardId || request.body?.boardId);
+  if (boardId) {
     const board = await db.board.findUnique({ where: { id: boardId } });
     return board?.projectId || null;
   }
 
-  const columnId = Number(request.params.columnId || request.body.columnId);
-  if (!Number.isNaN(columnId)) {
+  const columnId = parseId(request.params.columnId || request.body?.columnId);
+  if (columnId) {
     const column = await db.boardColumn.findUnique({
       where: { id: columnId },
       include: { board: true },
     });
-    return column?.board.projectId || null;
+    return column?.board?.projectId || null;
   }
 
-  const taskCandidate = request.params.taskId || (request.baseUrl.includes('/tasks') ? request.params.id : undefined) || request.body.taskId;
-  const taskId = Number(taskCandidate);
-  if (!Number.isNaN(taskId)) {
+  const taskCandidate =
+    request.params.taskId ||
+    (request.baseUrl.includes('/tasks') ? request.params.id : undefined) ||
+    request.body?.taskId;
+  const taskId = parseId(taskCandidate);
+  if (taskId) {
     const task = await db.task.findUnique({
       where: { id: taskId },
       include: { board: true },
     });
-    return task?.board.projectId || null;
+    return task?.board?.projectId || null;
   }
 
   return null;

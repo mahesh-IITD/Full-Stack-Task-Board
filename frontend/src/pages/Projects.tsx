@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ProjectContext } from '../context/ProjectContext';
 import CreateProjectModal from '../components/CreateProjectModal'; 
@@ -7,8 +7,12 @@ import styles from './Projects.module.css';
 
 export default function Projects() {
   const navigate = useNavigate();
-  const { state } = useContext(ProjectContext); 
+  const { state, refreshProjects, loading } = useContext(ProjectContext); 
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useEffect(() => {
+    void refreshProjects();
+  }, [refreshProjects]);
 
   const activeProjects = state.projects.filter(p => p.status === 'active');
 
@@ -30,6 +34,7 @@ export default function Projects() {
         </header>
 
         <div className={styles.projectGrid}>
+          {loading && <p>Loading projects...</p>}
           {activeProjects.map((project) => (
             <div 
               key={project.id} 

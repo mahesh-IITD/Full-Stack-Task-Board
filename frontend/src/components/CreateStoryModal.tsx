@@ -1,5 +1,5 @@
 import { useState, useContext } from 'react';
-import { TaskContext, type Story } from '../context/TaskContext';
+import { TaskContext } from '../context/TaskContext';
 import styles from './CreateTaskModal.module.css';
 
 interface ModalProps {
@@ -9,35 +9,24 @@ interface ModalProps {
 }
 
 export default function CreateStoryModal({ isOpen, onClose, projectId }: ModalProps) {
-  const { state, dispatch } = useContext(TaskContext);
+  const { createStory } = useContext(TaskContext);
   const [title, setTitle] = useState('');
+  const [assignee, setAssignee] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (title.trim() === '') return;
 
-    const projectStories = state.stories.filter(s => s.projectId === projectId);
-    const existingNumbers = projectStories
-      .map(s => parseInt(s.id.replace(/\D/g, ''), 10))
-      .filter(n => !isNaN(n));
-    
-    // setting story number (default to S1 if no stories exist)
-    const nextNumber = existingNumbers.length > 0 ? Math.max(...existingNumbers) + 1 : 1;
-    const cleanId = `s${nextNumber}`;
-
-    const newStory: Story = {
-      id: cleanId,
-      title,
-      statusMode: 'auto',
-      manualStatus: 'To Do',
-      projectId
-    };
-
-    dispatch({ type: 'ADD_STORY', payload: newStory });
-    setTitle('');
-    onClose();
+    try {
+      await createStory(projectId, title, assignee || undefined);
+      setTitle('');
+      setAssignee('');
+      onClose();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to create story');
+    }
   };
 
   return (
@@ -58,6 +47,15 @@ export default function CreateStoryModal({ isOpen, onClose, projectId }: ModalPr
               required 
               autoFocus 
               placeholder="e.g., As a user, I want to..." 
+            />
+          </div>
+          <div className={styles.formGroup}>
+            <label>Assignee (Optional)</label>
+            <input 
+              type="text" 
+              value={assignee} 
+              onChange={(e) => setAssignee(e.target.value)} 
+              placeholder="Enter username or leave blank" 
             />
           </div>
           <button type="submit" className={styles.submitBtn}>

@@ -4,7 +4,7 @@ import { sendBadRequestResponse, sendNotFoundResponse, sendSuccessNoDataResponse
 
 export const createTask = async (req: Request, res:Response, next: NextFunction) => {
     try {
-        const {title, boardId, reporterId, type, parentId, status} = req.body;
+        const {title, boardId, reporterId, type, parentId, status, dueDate} = req.body;
         
         if (!title || !boardId || !reporterId || !type) {
             return sendBadRequestResponse(res, "Title, BoardId, ReporterId, Types are required ")
@@ -21,15 +21,23 @@ export const createTask = async (req: Request, res:Response, next: NextFunction)
         }
 
 
-        if ((type === "TASK" || type === "BUG") && !parentId) {
-            return sendBadRequestResponse(res, "Task/Bug must have parent Story 😞");
-        }
-
         if (type === "STORY" && parentId) {
             return sendBadRequestResponse(res, "Story cannot have parent");
         }
 
-        const task = await TaskService.createTask(req.body);
+        let normalizedDueDate: Date | undefined;
+        if (dueDate) {
+            const parsed = new Date(dueDate);
+            if (Number.isNaN(parsed.getTime())) {
+                return sendBadRequestResponse(res, "Invalid due date format");
+            }
+            normalizedDueDate = parsed;
+        }
+
+        const task = await TaskService.createTask({
+            ...req.body,
+            dueDate: normalizedDueDate,
+        });
         return sendSuccessResponse(res, task, 201);
     } catch (error){
         next(error);
@@ -64,7 +72,15 @@ export const getTask = async (req: Request, res:Response, next: NextFunction) =>
 export const updateTask = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    const data = req.body;
+        const data = { ...req.body };
+
+        if (data.dueDate) {
+            const parsed = new Date(data.dueDate);
+            if (Number.isNaN(parsed.getTime())) {
+                return sendBadRequestResponse(res, 'Invalid due date format');
+            }
+            data.dueDate = parsed;
+        }
 
         if (!req.user?.id) {
             return sendBadRequestResponse(res, "Unauthorized");
@@ -83,7 +99,11 @@ export const deleteTask = async (req: Request, res: Response, next: NextFunction
   try {
     const id = parseInt(req.params.id as string, 10);
 
-    await TaskService.deleteTaskByID(id);
+        if (!req.user?.id) {
+            return sendBadRequestResponse(res, "Unauthorized");
+        }
+
+        await TaskService.deleteTaskByID(id, req.user.id);
 
     return sendSuccessNoDataResponse(res, "Task deleted");
   } catch (error) {

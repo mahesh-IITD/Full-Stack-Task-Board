@@ -34,4 +34,8 @@ router.get( '/:projectId/members', protectUser, requireProjectRole('VIEWER'), Pr
 // PUT : add/update project member
 router.put( '/:projectId/members', protectUser, requireProjectRole('ADMIN'), ProjectController.upsertProjectMember);
 
+// Acess : Private
+// DELETE : remove project member
+router.delete( '/:projectId/members/:userId', protectUser, requireProjectRole('ADMIN'), ProjectController.removeMember);
+
 export default router;

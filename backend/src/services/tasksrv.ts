@@ -1,13 +1,13 @@
 import { db } from "../utils/db.server";
 
-const allowedTransitions: Record<string, string[]> = {
+export const allowedTransitions: Record<string, string[]> = {
   TODO: ["IN_PROGRESS"],
-  IN_PROGRESS: ["REVIEW", "DONE"],
+  IN_PROGRESS: ["TODO", "REVIEW", "DONE"],
   REVIEW: ["IN_PROGRESS", "DONE"],
   DONE: ["REVIEW"],
 };
 
-const toStatusFromColumnName = (
+export const toStatusFromColumnName = (
   columnName: string
 ): "TODO" | "IN_PROGRESS" | "REVIEW" | "DONE" => {
   const normalized = columnName.trim().toLowerCase();
@@ -18,6 +18,11 @@ const toStatusFromColumnName = (
   if (normalized === "done") return "DONE";
 
   return "TODO";
+};
+
+export const isValidStatusTransition = (fromStatus: string, toStatus: string): boolean => {
+  const validNext = allowedTransitions[fromStatus] || [];
+  return validNext.includes(toStatus);
 };
 
 const createTaskHistory = async (taskId: number, action: string, oldAction?: string | null, newAction?: string | null, actorId?: number ) => {
@@ -36,6 +41,40 @@ const createNotification = async (userId: number, message: string) => {
   await db.notification.create({
     data: { userId, message },
   });
+};
+
+const resolveAssigneeId = async (
+  assigneeId?: number | null,
+  assigneeUsername?: string
+): Promise<number | null | undefined> => {
+  if (assigneeId !== undefined) {
+    return assigneeId;
+  }
+
+  if (assigneeUsername === undefined) {
+    return undefined;
+  }
+
+  const username = assigneeUsername.trim();
+  if (!username || username.toLowerCase() === 'unassigned') {
+    return null;
+  }
+
+  const assignee = await db.user.findFirst({
+    where: {
+      username: {
+        equals: username,
+        mode: 'insensitive',
+      },
+    },
+    select: { id: true },
+  });
+
+  if (!assignee) {
+    throw new Error(`Assignee \"${username}\" not found`);
+  }
+
+  return assignee.id;
 };
 
 const checkWipLimit = async (columnId: number) => {
@@ -88,6 +127,7 @@ export const createTask = async (data: {
   boardId: number;
   reporterId: number;
   assigneeId?: number;
+  assigneeUsername?: string;
   priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
   status?: 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE';
   type: 'STORY' | 'TASK' | 'BUG';
@@ -96,6 +136,12 @@ export const createTask = async (data: {
   columnId?: number;
   position?: number;
 }) => {
+    const {
+      assigneeUsername,
+      assigneeId,
+      ...taskData
+    } = data;
+
     if (data.parentId) {
       const parent = await db.task.findUnique({
         where: { id: data.parentId },
@@ -135,13 +181,19 @@ export const createTask = async (data: {
   const nextPosition = (latestTask?.position || 0) + 1;
 
   const status = data.status || toStatusFromColumnName(destinationColumn.name);
+  const resolvedAssigneeId = await resolveAssigneeId(assigneeId, assigneeUsername);
 
   const createdTask = await db.task.create({
     data: {
-      ...data,
+      ...taskData,
+      assigneeId: resolvedAssigneeId === undefined ? undefined : resolvedAssigneeId,
       columnId: destinationColumnId,
       status,
-      position: data.position || nextPosition,
+      position: taskData.position || nextPosition,
+    },
+    include: {
+      assignee: true,
+      reporter: true,
     },
   });
 
@@ -195,13 +247,13 @@ export const updateTaskByID = async (id: number, data: any, actorId:number) => {
   }
 
   if (data.status && data.status !== existingTask.status) {
-    const validNext = allowedTransitions[existingTask.status] || [];
-    if (!validNext.includes(data.status)) {
+    if (!isValidStatusTransition(existingTask.status, data.status)) {
       throw new Error( `Invalid transition ${existingTask.status} → ${data.status}`);
     }
   }
 
   let resolvedStatus = data.status;
+  const resolvedAssigneeId = await resolveAssigneeId(data.assigneeId, data.assigneeUsername);
 
   if (data.columnId && data.columnId !== existingTask.columnId) {
     const destinationColumn = await checkWipLimit(data.columnId);
@@ -215,6 +267,7 @@ export const updateTaskByID = async (id: number, data: any, actorId:number) => {
     priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
     status?: 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE';
     assigneeId?: number | null;
+    parentId?: number | null;
     columnId?: number;
     resolvedAt?: Date | null;
     doneAt?: Date | null;
@@ -224,10 +277,17 @@ export const updateTaskByID = async (id: number, data: any, actorId:number) => {
     description: data.description,
     dueDate: data.dueDate,
     priority: data.priority,
-    assigneeId: data.assigneeId,
     columnId: data.columnId,
     status: resolvedStatus,
   };
+
+  if (data.parentId !== undefined) {
+    updatePayload.parentId = data.parentId ? Number(data.parentId) : null;
+  }
+
+  if (resolvedAssigneeId !== undefined) {
+    updatePayload.assigneeId = resolvedAssigneeId;
+  }
 
   const nextStatus = resolvedStatus ?? existingTask.status;
   if(nextStatus === 'DONE') {
@@ -270,9 +330,85 @@ export const updateTaskByID = async (id: number, data: any, actorId:number) => {
 };
 
 
-export const deleteTaskByID = async (id: number) => {
-  return db.task.delete({
+export const deleteTaskByID = async (id: number, actorId?: number) => {
+  const existingTask = await db.task.findUnique({
     where: { id },
+    select: {
+      id: true,
+      title: true,
+      assigneeId: true,
+      type: true,
+      children: {
+        select: {
+          id: true,
+          title: true,
+          assigneeId: true,
+        },
+      },
+    },
   });
+
+  if (!existingTask) {
+    throw new Error('Task not found');
+  }
+
+  await db.$transaction(async (tx) => {
+    if (existingTask.type === 'STORY' && existingTask.children.length > 0) {
+      const childTaskIds = existingTask.children.map((child) => child.id);
+
+      await tx.taskHistory.deleteMany({
+        where: { taskId: { in: childTaskIds } },
+      });
+
+      await tx.comment.deleteMany({
+        where: { taskId: { in: childTaskIds } },
+      });
+
+      await tx.task.deleteMany({
+        where: { id: { in: childTaskIds } },
+      });
+    }
+
+    await tx.taskHistory.deleteMany({
+      where: { taskId: id },
+    });
+
+    await tx.comment.deleteMany({
+      where: { taskId: id },
+    });
+
+    await tx.task.delete({
+      where: { id },
+    });
+  });
+
+  const recipients = new Set<number>();
+
+  if (existingTask.assigneeId && existingTask.assigneeId !== actorId) {
+    recipients.add(existingTask.assigneeId);
+  }
+
+  if (existingTask.type === 'STORY') {
+    existingTask.children.forEach((child) => {
+      if (child.assigneeId && child.assigneeId !== actorId) {
+        recipients.add(child.assigneeId);
+      }
+    });
+  }
+
+  const taskType = existingTask.type === 'STORY' ? 'Story' : 'Task';
+  const message = `${taskType} deleted: ${existingTask.title}`;
+
+  try {
+    await Promise.all(
+      Array.from(recipients).map((recipientId) =>
+        createNotification(recipientId, message).catch((e) => {
+          console.error(`Notification failed for user ${recipientId}:`, e);
+        })
+      )
+    );
+  } catch (error) {
+    console.error('Error sending delete notifications:', error);
+  }
 };
 

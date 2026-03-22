@@ -48,7 +48,7 @@ There are two levels of roles:
     • Creation and modification timestamps
 
 # Boards (Kanban Board)
-- Each project has one or more boards
+- Each project automatically gets a default board with columns: To Do, In Progress, Review, Done
 - Default columns: To Do, In Progress, Review, Done (customizable per board)
 - Drag-and-drop tasks between columns
 - Column-level WIP (Work In Progress) limits must be enforced — invalid moves should be blocked, not just warned
@@ -119,8 +119,9 @@ There are two levels of roles:
 ## API Route Summary
 
 Base URL:   
-    Frontend:
-    Backend: `http://localhost:3000`
+    App (served by backend): `http://localhost:3000`
+    Frontend Dev (Vite): `http://localhost:5173`
+    Backend API: `http://localhost:3000`
 
 ### Auth (`/auth`)
 - `POST /auth/signup`
@@ -128,6 +129,7 @@ Base URL:
 - `POST /auth/refresh`
 - `POST /auth/logout`
 - `GET /auth/profile`
+- `PATCH /auth/profile`
 
 ### Users (`/users`)
 - `GET /users`
@@ -144,6 +146,7 @@ Base URL:
 - `PATCH /projects/:projectId/archive`
 - `GET /projects/:projectId/members`
 - `PUT /projects/:projectId/members`
+- `DELETE /projects/:projectId/members/:userId`
 
 ### Boards (`/boards`)
 - `POST /boards`
@@ -170,3 +173,57 @@ Base URL:
 ### Notification (`/notifications`)
 - `GET /notifications`
 - `PATCH /notifications/:id/read`
+
+## Local Setup
+
+### Requirements
+- Node.js `>=20.19` for Vite 8 frontend commands (`npm run dev`, `npm run build`)
+- npm
+- PostgreSQL (for backend Prisma datasource)
+
+### Backend
+1. `cd backend`
+2. Create `.env` with at least:
+    - `DATABASE_URL=<your_postgres_connection_string>`
+    - `ACCESS_TOKEN_SECRET=<random_secret>`
+    - `REFRESH_TOKEN_SECRET=<random_secret>`
+    - `HOST_URL=http://localhost:5173`
+    - `APP_ENV=development`
+3. `npm install`
+4. `npx prisma migrate deploy`
+5. `npm run dev`
+
+### Backend (Build + Run JS output)
+If you want to run backend using compiled JS:
+1. `cd backend`
+2. `npx tsc`
+3. `node dist/main.js`
+
+To see dashboard on backend URL (`http://localhost:3000` or your backend port), first build frontend once:
+1. `cd frontend`
+2. `npm run build`
+
+After this, backend serves `frontend/dist` and opening backend root URL shows the dashboard.
+
+### Frontend
+1. `cd frontend`
+2. Create `.env` with:
+    - `VITE_API_URL=http://localhost:3000`
+3. `npm install`
+4. `npm run dev`
+
+### Backend Unit Tests
+From `backend/` run:
+- `npm test`
+
+
+### Resources I Used
+- https://www.atlassian.com/software/jira/guides/getting-started/introduction
+- https://github.com/YounesseElkars/Express-Prisma-TypeScript
+- https://github.com/0x1Luffy/Ecommerce_Backend/tree/main
+- https://www.prisma.io/docs/prisma-orm/quickstart/prisma-postgres
+- https://www.youtube.com/watch?v=1EQ9RD8NonE
+- https://www.youtube.com/watch?v=ZgBdPqKVpEk&t=8432s
+- https://www.atlassian.com/agile/kanban/boards
+- https://www.youtube.com/watch?v=N_fm1B0k5k0&t=240s
+- https://www.youtube.com/watch?v=Jzqv-xsxErk

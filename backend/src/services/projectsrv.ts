@@ -1,20 +1,41 @@
 import {db} from '../utils/db.server';
 
 export const createProject = async (data: {name: string,description?: string,ownerId: number}) => {
-  const project = await db.project.create({ 
-    data: {
-      ...data,
-      updatedAt: new Date(),
-    },
+  const project = await db.$transaction(async (tx) => {
+    const createdProject = await tx.project.create({
+      data: {
+        ...data,
+        updatedAt: new Date(),
+      },
+    });
+
+    await tx.projectMember.create({
+      data: {
+        projectId: createdProject.id,
+        userId: data.ownerId,
+        role: 'ADMIN'
+      },
+    });
+
+    const board = await tx.board.create({
+      data: {
+        name: `${createdProject.name} Board`,
+        projectId: createdProject.id,
+      },
+    });
+
+    await tx.boardColumn.createMany({
+      data: [
+        { boardId: board.id, name: 'To Do', position: 1 },
+        { boardId: board.id, name: 'In Progress', position: 2 },
+        { boardId: board.id, name: 'Review', position: 3 },
+        { boardId: board.id, name: 'Done', position: 4 },
+      ],
+    });
+
+    return createdProject;
   });
 
-  await db.projectMember.create({
-    data: {
-      projectId: project.id,
-      userId: data.ownerId,
-      role: 'ADMIN'
-    },
-  });
   return project;
 };
 
@@ -89,6 +110,17 @@ export const listProjectMembers = async (projectId: number) => {
     include: {
       user: {
         select: {id: true, username:true, email:true, avatarUrl:true},
+      },
+    },
+  });
+};
+
+export const removeProjectMember = async (projectId: number, userId: number) => {
+  return db.projectMember.delete({
+    where: {
+      userId_projectId: {
+        userId,
+        projectId,
       },
     },
   });

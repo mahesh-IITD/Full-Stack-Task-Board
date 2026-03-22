@@ -1,29 +1,34 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { NotificationContext } from '../context/NotificationContext';
 import styles from './Navbar.module.css';
 
 export default function Navbar() {
-  const { authState, authDispatch } = useContext(AuthContext);
-  const { state: notifState, dispatch: notifDispatch } = useContext(NotificationContext);
+  const { authState, logout, updateProfile } = useContext(AuthContext);
+  const { state: notifState, refreshNotifications, markAsRead, deleteNotification, markAllAsRead } = useContext(NotificationContext);
   const navigate = useNavigate();
   const location = useLocation(); 
   
   const [isNotifOpen, setIsNotifOpen] = useState(false);
 
   const user = authState.currentUser;
+
+  useEffect(() => {
+    if (user) {
+      void refreshNotifications();
+    }
+  }, [user, refreshNotifications]);
+
   if (!user) return null;
 
-  const myNotifications = notifState.notifications.filter(
-    n => n.recipient.toLowerCase() === user.name.toLowerCase()
-  );
+  const myNotifications = notifState.notifications;
 
   const unreadCount = myNotifications.filter(n => !n.isRead).length;
   const userInitial = user.name ? user.name.charAt(0).toUpperCase() : '?';
 
-  const handleLogout = () => {
-    authDispatch({ type: 'LOGOUT' });
+  const handleLogout = async () => {
+    await logout();
     navigate('/');
   };
 
@@ -31,11 +36,30 @@ export default function Navbar() {
 
   const handleMarkAllRead = (e: React.MouseEvent) => {
     e.stopPropagation();
-    notifDispatch({ type: 'MARK_ALL_AS_READ', payload: user.name });
+    void markAllAsRead(user.name);
   };
 
   const handleNotificationClick = (id: string) => {
-    notifDispatch({ type: 'MARK_AS_READ', payload: id });
+    void markAsRead(id);
+  };
+
+  const handleDeleteNotification = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    void deleteNotification(id);
+  };
+
+  const handleEditProfile = async () => {
+    const updatedName = window.prompt('Enter display name', user.name) ?? user.name;
+    const updatedAvatar = window.prompt('Enter avatar image URL (leave blank to remove)', user.avatar || '') ?? (user.avatar || '');
+
+    try {
+      await updateProfile({
+        name: updatedName,
+        avatar: updatedAvatar,
+      });
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to update profile');
+    }
   };
 
   return (
@@ -78,8 +102,20 @@ export default function Navbar() {
               ) : (
                 myNotifications.map(notif => (
                   <div key={notif.id} className={`${styles.notificationItem} ${!notif.isRead ? styles.unread : ''}`} onClick={() => handleNotificationClick(notif.id)}>
-                    {notif.message}
-                    <span className={styles.notificationTime}>{notif.timestamp}</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                      <div style={{ flex: 1 }}>
+                        {notif.message}
+                        <span className={styles.notificationTime}>{notif.timestamp}</span>
+                      </div>
+                      <button
+                        onClick={(e) => handleDeleteNotification(e, notif.id)}
+                        style={{ border: 'none', background: 'transparent', color: '#6b778c', cursor: 'pointer', fontSize: '14px', lineHeight: 1 }}
+                        aria-label="Delete notification"
+                        title="Delete"
+                      >
+                        ×
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
@@ -88,13 +124,26 @@ export default function Navbar() {
         </div>
 
         <div className={styles.userSection}>
-          <div className={styles.avatar}>{userInitial}</div>
+          <div className={styles.avatar}>
+            {user.avatar ? (
+              <img
+                src={user.avatar}
+                alt={user.name}
+                style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+              />
+            ) : (
+              userInitial
+            )}
+          </div>
           <div className={styles.userDetails}>
             <div className={styles.userInfo}>
               <span className={styles.userName}>{user.name}</span>
               <span className={styles.userEmail}>{user.email}</span>
             </div>
-            <button onClick={handleLogout} className={styles.logoutBtn}>Log Out</button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button onClick={handleEditProfile} className={styles.logoutBtn}>Edit Profile</button>
+              <button onClick={handleLogout} className={styles.logoutBtn}>Log Out</button>
+            </div>
           </div>
         </div>
 

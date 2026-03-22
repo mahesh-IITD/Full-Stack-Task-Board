@@ -1,61 +1,118 @@
-import { createContext, useReducer, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { api } from '../lib/api';
+import { AuthContext } from './AuthContext';
 
 export type Notification = {
   id: string;
   message: string;
   isRead: boolean;
   timestamp: string;
-  recipient: string; 
+  recipient: string;
 };
 
 type State = { notifications: Notification[] };
 
-type Action =
-  | { type: 'ADD_NOTIFICATION'; payload: Notification }
-  | { type: 'MARK_AS_READ'; payload: string }
-  | { type: 'MARK_ALL_AS_READ'; payload: string }; // recipient can mark them read
-
 const initialState: State = {
-  notifications: [
-    { 
-      id: 'n1', 
-      message: 'Welcome to TaskBoard! Your workspace is ready.', 
-      isRead: false, 
-      timestamp: new Date().toLocaleString(),
-      recipient: 'Mahesh' 
-    }
-  ]
+  notifications: []
 };
 
-function notificationReducer(state: State, action: Action): State {
-  switch (action.type) {
-    case 'ADD_NOTIFICATION':
-      return { ...state, notifications: [action.payload, ...state.notifications] };
-    case 'MARK_AS_READ':
-      return { 
-        ...state, 
-        notifications: state.notifications.map(n => 
-          n.id === action.payload ? { ...n, isRead: true } : n
-        ) 
-      };
-    case 'MARK_ALL_AS_READ':
-      return { 
-        ...state, 
-        notifications: state.notifications.map(n => 
-          n.recipient.toLowerCase() === action.payload.toLowerCase() ? { ...n, isRead: true } : n
-        ) 
-      };
-    default:
-      return state;
-  }
-}
+type RawNotification = {
+  id: number;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+};
+
+const normalizeNotification = (notification: RawNotification): Notification => ({
+  id: String(notification.id),
+  message: notification.message,
+  isRead: notification.isRead,
+  timestamp: new Date(notification.createdAt).toLocaleString(),
+  recipient: 'me',
+});
 
 export const NotificationContext = createContext<{
   state: State;
-  dispatch: React.Dispatch<Action>;
-}>({ state: initialState, dispatch: () => null });
+  loading: boolean;
+  refreshNotifications: () => Promise<void>;
+  markAsRead: (id: string) => Promise<void>;
+  deleteNotification: (id: string) => Promise<void>;
+  markAllAsRead: (_recipient: string) => Promise<void>;
+}>({
+  state: initialState,
+  loading: false,
+  refreshNotifications: async () => {},
+  markAsRead: async () => {},
+  deleteNotification: async () => {},
+  markAllAsRead: async () => {},
+});
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(notificationReducer, initialState);
-  return <NotificationContext.Provider value={{ state, dispatch }}>{children}</NotificationContext.Provider>;
+  const { authState } = useContext(AuthContext);
+  const [state, setState] = useState<State>(initialState);
+  const [loading, setLoading] = useState(false);
+
+  const refreshNotifications = useCallback(async () => {
+    setLoading(true);
+    try {
+      const notifications = await api.get<RawNotification[]>('/notifications');
+      setState({ notifications: notifications.map(normalizeNotification) });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const markAsRead = useCallback(async (id: string) => {
+    await api.patch(`/notifications/${id}/read`);
+    await refreshNotifications();
+  }, [refreshNotifications]);
+
+  const deleteNotification = useCallback(async (id: string) => {
+    await api.delete(`/notifications/${id}`);
+    await refreshNotifications();
+  }, [refreshNotifications]);
+
+  const markAllAsRead = useCallback(async (_recipient: string) => {
+    await Promise.all(
+      state.notifications
+        .filter((notification) => !notification.isRead)
+        .map((notification) => api.patch(`/notifications/${notification.id}/read`))
+    );
+    await refreshNotifications();
+  }, [state.notifications, refreshNotifications]);
+
+  useEffect(() => {
+    if (!authState.currentUser) {
+      setState(initialState);
+      return;
+    }
+
+    void refreshNotifications();
+
+    const intervalId = window.setInterval(() => {
+      void refreshNotifications();
+    }, 3000);
+
+    const onFocus = () => {
+      void refreshNotifications();
+    };
+
+    window.addEventListener('focus', onFocus);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [authState.currentUser, refreshNotifications]);
+
+  const value = useMemo(() => ({
+    state,
+    loading,
+    refreshNotifications,
+    markAsRead,
+    deleteNotification,
+    markAllAsRead,
+  }), [state, loading, refreshNotifications, markAsRead, deleteNotification, markAllAsRead]);
+
+  return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;
 }

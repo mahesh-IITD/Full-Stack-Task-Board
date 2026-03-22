@@ -1,6 +1,5 @@
 import { useContext, useState, useEffect } from 'react';
-import { TaskContext, type Comment, type Task } from '../context/TaskContext';
-import { NotificationContext } from '../context/NotificationContext'; 
+import { TaskContext, type Task } from '../context/TaskContext';
 import styles from './TaskDetailsModal.module.css';
 
 interface DetailsProps {
@@ -10,8 +9,7 @@ interface DetailsProps {
 }
 
 export default function TaskDetailsModal({ taskId, onClose, canEdit }: DetailsProps) {
-  const { state, dispatch } = useContext(TaskContext);
-  const { dispatch: notifDispatch } = useContext(NotificationContext); 
+  const { state, addComment, deleteTask, updateTask } = useContext(TaskContext);
   
   const [newCommentText, setNewCommentText] = useState('');
   const [isEditing, setIsEditing] = useState(false);
@@ -34,44 +32,37 @@ export default function TaskDetailsModal({ taskId, onClose, canEdit }: DetailsPr
   
   const projectStories = state.stories.filter(s => s.projectId === task.projectId);
 
-  const handleAddComment = (e: React.FormEvent) => {
+  const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newCommentText.trim() === '') return;
-    const newComment: Comment = {
-      id: `c-${Date.now()}`,
-      taskId: taskId,
-      author: 'Mahesh', 
-      text: newCommentText,
-      timestamp: new Date().toLocaleString()
-    };
-    dispatch({ type: 'ADD_COMMENT', payload: newComment });
-    setNewCommentText('');
-  };
-
-  const handleDelete = () => {
-    const confirmDelete = window.confirm("Are you sure you want to delete this issue? This cannot be undone.");
-    if (confirmDelete) {
-      if (task.assignee && task.assignee.trim() !== '' && task.assignee.trim() !== 'Unassigned') {
-        notifDispatch({
-          type: 'ADD_NOTIFICATION',
-          payload: {
-            id: `n-${Date.now()}`,
-            message: `Task "${task.title}" was permanently deleted.`,
-            isRead: false,
-            timestamp: new Date().toLocaleString(),
-            recipient: task.assignee.trim() 
-          }
-        });
-      }
-      dispatch({ type: 'DELETE_TASK', payload: task.id });
-      onClose(); 
+    try {
+      await addComment(taskId, newCommentText);
+      setNewCommentText('');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to add comment');
     }
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleDelete = async () => {
+    const confirmDelete = window.confirm("Are you sure you want to delete this issue? This cannot be undone.");
+    if (confirmDelete) {
+      try {
+        await deleteTask(task.id);
+        onClose();
+      } catch (error) {
+        alert(error instanceof Error ? error.message : 'Failed to delete issue');
+      }
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    dispatch({ type: 'EDIT_TASK', payload: editFormData });
-    setIsEditing(false); 
+    try {
+      await updateTask(editFormData);
+      setIsEditing(false);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to save changes');
+    }
   };
 
   return (

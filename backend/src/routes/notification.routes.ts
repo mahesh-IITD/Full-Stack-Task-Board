@@ -13,4 +13,8 @@ router.get( '/', protectUser, NotificationController.listMyNotifications);
 // PATCH : patch notifications mark as read
 router.patch( '/:id/read', protectUser, NotificationController.markAsRead);
 
+// Acess : Private
+// DELETE : remove a notification
+router.delete( '/:id', protectUser, NotificationController.removeNotification);
+
 export default router;

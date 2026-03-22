@@ -3,7 +3,7 @@ import * as NotificationService from './notificationsrv';
 
 const mentionRegex = /@([a-zA-Z0-9_]+)/g;
 
-const sanitizeRichText = (input: string): string => {
+export const sanitizeRichText = (input: string): string => {
     let value = input;
 
     value = value.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '');
@@ -14,11 +14,11 @@ const sanitizeRichText = (input: string): string => {
     return value.trim();
 };
 
-const htmlToPlainText = (input: string): string => {
+export const htmlToPlainText = (input: string): string => {
     return input.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 };
 
-const extractMentions= (text:string): string[] => {
+export const extractMentions= (text:string): string[] => {
     const mentions: string[] = [];
     let match:RegExpExecArray | null;
     while((match=mentionRegex.exec(text))!==null){
