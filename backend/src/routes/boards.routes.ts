@@ -27,7 +27,7 @@ router.patch( '/columns/:columnId/wip-limit', protectUser, requireProjectRole('A
 
 // Acess : Private
 // PATCH : reorder boards column
-router.patch( '/boardId/columns/reorder', protectUser, requireProjectRole('ADMIN'), BoardController.reorderBoardColumns);
+router.patch( '/:boardId/columns/reorder', protectUser, requireProjectRole('ADMIN'), BoardController.reorderBoardColumns);
 
 // Acess : Private
 // DELETE : delete column

@@ -2,10 +2,13 @@ import {db} from '../utils/db.server';
 
 export const createProject = async (data: {name: string,description?: string,ownerId: number}) => {
   const project = await db.project.create({ 
-    data,
+    data: {
+      ...data,
+      updatedAt: new Date(),
+    },
   });
 
-  await db.user.create({
+  await db.projectMember.create({
     data: {
       projectId: project.id,
       userId: data.ownerId,
@@ -16,7 +19,7 @@ export const createProject = async (data: {name: string,description?: string,own
 };
 
 export const getProjects = async () => {
-  return db.board.findMany({
+  return db.project.findMany({
     where: { archivedAt: null },
     include: {
      boards: true,
@@ -32,7 +35,7 @@ export const getProjects = async () => {
 };
 
 export const getProjectById = async (id:number) => {
-  return db.board.findMany({
+  return db.project.findUnique({
     where: { id },
     include: {
      boards: true,
@@ -61,7 +64,7 @@ export const archiveProjectById = async (id: number) => {
   });
 };
 
-export const addOrUpdateProjectMember = async (projectId: number, userId: number, role: 'ADMIN' | 'MEMBER') => {
+export const addOrUpdateProjectMember = async (projectId: number, userId: number, role: 'ADMIN' | 'MEMBER' | 'VIEWER') => {
   return db.projectMember.upsert({
     where: {
       userId_projectId: {

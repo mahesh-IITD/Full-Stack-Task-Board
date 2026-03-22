@@ -59,6 +59,16 @@ export const getUserByID = async (id: number) => {
     });
 };
 
+export const getUserAuthByID = async (id: number) => {
+    return db.user.findUnique({
+        where: { id },
+        select: {
+            id: true,
+            refreshTokenHash: true,
+        },
+    });
+};
+
 export const createUser = async (data: {
     username: string,
     email: string,

@@ -20,13 +20,14 @@ const toStatusFromColumnName = (
   return "TODO";
 };
 
-const createTaskHistory = async (taskId: number, action: string, oldAction?: string | null, newAction?: string | null ) => {
+const createTaskHistory = async (taskId: number, action: string, oldAction?: string | null, newAction?: string | null, actorId?: number ) => {
   await db.taskHistory.create({
     data: {
       taskId,
       action,
       oldAction: oldAction || undefined,
       newAction: newAction || undefined,
+      actorId,
     },
   });
 };
@@ -172,7 +173,7 @@ const updateParentStatus = async (parentId: number) => {
   });
 };
 
-export const updateTaskByID = async (id: number, data: any) => {
+export const updateTaskByID = async (id: number, data: any, actorId:number) => {
   const existingTask = await db.task.findUnique({
     where: { id },
     include: { column:true, children:true },
@@ -186,7 +187,7 @@ export const updateTaskByID = async (id: number, data: any) => {
     throw new Error("Story can't go colmns directly");
   }
 
-  if(existingTask.type === "STORY" && data.status && data.columnId !== existingTask.columnId){
+  if(existingTask.type === "STORY" && data.status){
     const DoneChild = existingTask.children.some((child:{status:string})=>child.status === "DONE")
     if(data.status === "TODO" && DoneChild){
       throw new Error('Story status is incompatible with children states')
@@ -228,7 +229,7 @@ export const updateTaskByID = async (id: number, data: any) => {
     status: resolvedStatus,
   };
 
-  const nextStatus = resolvedStatus || existingTask.status;
+  const nextStatus = resolvedStatus ?? existingTask.status;
   if(nextStatus === 'DONE') {
     updatePayload.resolvedAt = existingTask.resolvedAt || new Date();
     updatePayload.doneAt = existingTask.doneAt || new Date();
@@ -246,7 +247,7 @@ export const updateTaskByID = async (id: number, data: any) => {
       await createNotification(updatedTask.assigneeId, `Task status updated to ${updatedTask.status}`)
     }
   }
-  
+
   if (existingTask.assigneeId !== updatedTask.assigneeId) {
     await createTaskHistory(
       id,

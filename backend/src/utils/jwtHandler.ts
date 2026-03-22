@@ -2,12 +2,20 @@ import jwt, { SignOptions } from 'jsonwebtoken';
 
 type TPayload = { id: number };
 
+const getJwtSecret = (): string => {
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) {
+        throw new Error('JWT_SECRET is not configured');
+    }
+    return jwtSecret;
+};
+
 export const generateToken = (payload: TPayload, expiresIn: SignOptions["expiresIn"]): string => {
-    return jwt.sign(payload, process.env.JWT_SECRET as string, { expiresIn });
+    return jwt.sign(payload, getJwtSecret(), { expiresIn });
 }
 
 export const verifyToken = (token: string) : TPayload => {
-    return jwt.verify(token, process.env.JWT_SECRET as string) as TPayload;
+    return jwt.verify(token, getJwtSecret()) as TPayload;
 };
 
 export const generateAccessToken = (payload: TPayload): string => {

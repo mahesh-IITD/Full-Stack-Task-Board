@@ -66,7 +66,11 @@ export const updateTask = async (req: Request, res: Response, next: NextFunction
     const id = parseInt(req.params.id as string, 10);
     const data = req.body;
 
-        const updatedTask = await TaskService.updateTaskByID(id, data, req.user?.id);
+        if (!req.user?.id) {
+            return sendBadRequestResponse(res, "Unauthorized");
+        }
+
+        const updatedTask = await TaskService.updateTaskByID(id, data, req.user.id);
 
     return sendSuccessResponse(res, updatedTask);
   } catch (error) {

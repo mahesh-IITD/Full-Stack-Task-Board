@@ -39,13 +39,22 @@ export const refreshSession = async ( req: Request, res: Response,next: NextFunc
     const decoded: any = verifyRefreshToken(refreshToken);
 
     const user = await UserService.getUserByID(decoded.id);
+    const userAuth = await UserService.getUserAuthByID(decoded.id);
 
-    if (!user) {
+    if (!user || !userAuth?.refreshTokenHash) {
+      return sendUnauthorizedResponse(res, 'Invalid session');
+    }
+
+    const tokenMatches = await comparePasswords(refreshToken, userAuth.refreshTokenHash);
+    if (!tokenMatches) {
       return sendUnauthorizedResponse(res, 'Invalid session');
     }
 
     const newAccessToken = generateAccessToken({ id: user.id });
     const newRefreshToken = generateRefreshToken({ id: user.id });
+    const newRefreshTokenHash = await hashPassword(newRefreshToken);
+
+    await UserService.updateRefreshTokenHash(user.id, newRefreshTokenHash);
 
     setAuthCookies(res, newAccessToken, newRefreshToken);
 
