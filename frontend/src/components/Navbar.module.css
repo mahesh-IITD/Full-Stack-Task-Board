@@ -1,0 +1,185 @@
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 20px;
+  height: 60px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #dfe1e6;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  overflow: visible; 
+}
+
+.leftSection {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+}
+
+.logo {
+  font-size: 20px;
+  font-weight: bold;
+  color: #0052cc;
+  text-decoration: none;
+}
+
+.navLinks {
+  display: flex;
+  gap: 20px; 
+}
+
+.navLinks a {
+  color: #42526e;
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.navLinks a:hover {
+  color: #0052cc;
+}
+.rightSection {
+  display: flex;
+  align-items: center;
+  gap: 20px; 
+  height: 100%;
+}
+
+/* THE BELL & NOTIFICATIONS */
+.bellWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bellContainer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 5px; 
+}
+
+.bellIcon {
+  width: 22px; 
+  height: 22px;
+  fill: #42526e;
+  transition: fill 0.2s;
+}
+
+.bellContainer:hover .bellIcon {
+  fill: #0052cc;
+}
+
+.badge {
+  position: absolute;
+  top: -2px; 
+  right: -2px;
+  background-color: #de350b;
+  color: white;
+  font-size: 10px;
+  font-weight: bold;
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.notificationDropdown {
+  position: absolute;
+  top: 50px;
+  right: -10px; 
+  width: 300px;
+  max-height: 400px;
+  background-color: white;
+  border: 1px solid #dfe1e6;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.notificationHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 15px;
+  border-bottom: 1px solid #dfe1e6;
+  font-weight: bold;
+  color: #172b4d;
+}
+
+.markReadBtn {
+  background: none;
+  border: none;
+  color: #0052cc;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.markReadBtn:hover { text-decoration: underline; }
+
+.notificationItem {
+  padding: 12px 15px;
+  border-bottom: 1px solid #f4f5f7;
+  font-size: 13px;
+  color: #172b4d;
+  cursor: pointer;
+}
+
+.notificationItem:hover { background-color: #f4f5f7; }
+
+.notificationItem.unread { background-color: #e6fcff; font-weight: 500; }
+
+.notificationTime { display: block; font-size: 11px; color: #5e6c84; margin-top: 5px; font-weight: normal; }
+
+/*THE USER PROFILE*/
+.userSection {
+  position: relative; 
+  display: flex;
+  align-items: center;
+  height: 60px;
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: #0052cc;
+  color: white;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: bold;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.userDetails {
+  display: none; 
+  position: absolute;
+  top: 50px;
+  right: 0;
+  background-color: white;
+  border: 1px solid #dfe1e6;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  padding: 15px;
+  min-width: 180px;
+  z-index: 1000;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.userSection:hover .userDetails { display: flex; }
+
+.userInfo { display: flex; flex-direction: column; text-align: center; padding-bottom: 10px; border-bottom: 1px solid #dfe1e6; }
+.userName { font-size: 14px; font-weight: 600; color: #172b4d; }
+.userEmail { font-size: 12px; color: #5e6c84; margin-top: 4px; }
+.logoutBtn { background: transparent; border: 1px solid #dfe1e6; color: #42526e; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; width: 100%; }
+.logoutBtn:hover { background-color: #ffebe6; color: #de350b; border-color: #de350b; }

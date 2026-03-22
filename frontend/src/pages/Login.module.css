@@ -1,0 +1,88 @@
+.loginPage {
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: #f4f5f7; 
+}
+
+.loginCard {
+  background: white;
+  padding: 40px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  width: 100%;
+  max-width: 400px;
+  text-align: center;
+}
+
+.loginCard h2 {
+  color: #172b4d;
+  margin-top: 0;
+  margin-bottom: 24px;
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  margin-bottom: 16px;
+}
+
+.formGroup label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #5e6c84;
+  margin-bottom: 8px;
+}
+
+.formGroup input {
+  padding: 10px;
+  border: 2px solid #dfe1e6;
+  border-radius: 4px;
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+
+.formGroup input:focus {
+  border-color: #0052cc;
+  outline: none;
+}
+
+.submitBtn {
+  width: 100%;
+  background-color: #0052cc;
+  color: white;
+  border: none;
+  padding: 12px;
+  border-radius: 4px;
+  font-weight: bold;
+  font-size: 14px;
+  cursor: pointer;
+  margin-top: 8px;
+}
+
+.submitBtn:hover {
+  background-color: #0047b3;
+}
+
+.toggleText {
+  margin-top: 20px;
+  font-size: 14px;
+  color: #5e6c84;
+}
+
+.toggleLink {
+  color: #0052cc;
+  cursor: pointer;
+  font-weight: bold;
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+.toggleLink:hover {
+  text-decoration: underline;
+}
