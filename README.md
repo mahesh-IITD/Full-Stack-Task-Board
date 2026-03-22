@@ -116,3 +116,57 @@ There are two levels of roles:
 - Stored with timestamps
 
 
+## API Route Summary
+
+Base URL:   
+    Frontend:
+    Backend: `http://localhost:3000`
+
+### Auth (`/auth`)
+- `POST /auth/signup`
+- `POST /auth/login`
+- `POST /auth/refresh`
+- `POST /auth/logout`
+- `GET /auth/profile`
+
+### Users (`/users`)
+- `GET /users`
+- `GET /users/:id`
+- `POST /users`
+- `PUT /users/:id`
+- `DELETE /users/:id`
+
+### Projects (`/projects`)
+- `GET /projects`
+- `POST /projects`
+- `GET /projects/:projectId`
+- `PUT /projects:/projectId`
+- `PATCH /projects/:projectId/archive`
+- `GET /projects/:projectId/members`
+- `PUT /projects/:projectId/members`
+
+### Boards (`/boards`)
+- `POST /boards`
+- `GET /boards/project/:projectId`
+- `POST /boards/:boardId/columns`
+- `PATCH /boards/columns/:columnId`
+- `PATCH /boards/columns/:columnId/wip-limit`
+- `PATCH /boards/:boardId/columns/reorder`
+- `DELETE /boards/columns/:columnId`
+
+### Tasks (`/tasks`)
+- `GET /tasks/board/:boardId`
+- `GET /tasks/:id`
+- `POST /tasks`
+- `PUT /tasks/:id`
+- `DELETE /tasks/:id`
+
+### Comments (`/comments`)
+- `GET /comments/task/:taskId`
+- `POST /comments`
+- `PUT /comments/:commentId`
+- `DELETE /comments/:commentId`
+
+### Notification (`/notifications`)
+- `GET /notifications`
+- `PATCH /notifications/:id/read`
